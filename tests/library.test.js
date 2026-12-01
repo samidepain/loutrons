@@ -68,7 +68,8 @@ const noms = (q) => searchEx(allEx(), q).map(e => e.id);
 
 test('recherche : accents, majuscules et ponctuation ignorés, tous les mots doivent correspondre', () => {
   donnees(docs(reglages()));
-  assert.deepEqual(noms('developpe couche').slice(0, 4).sort(), ['ex_closebench', 'ex_smithbench', 'lib_bench', 'ua_bench']);
+  // barre, machine, Smith, haltères, prise serrée : les cinq développés couchés
+  assert.deepEqual(noms('developpe couche').slice(0, 5).sort(), ['ex_chestpress', 'ex_closebench', 'ex_smithbench', 'lib_bench', 'ua_bench']);
   assert.deepEqual(noms('DÉVELOPPÉ   Couché'), noms('developpe couche'));
   assert.deepEqual(noms('step-up'), ['la_step']);
   assert.ok(noms('developpe incline').every(id => ['ub_incl', 'ex_inclbar'].indexOf(id) >= 0));

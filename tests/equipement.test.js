@@ -17,6 +17,10 @@ test('le développé couché existe à la barre, aux haltères et à la machine,
   assert.equal(equipOf(ex('ex_chestpress')), 'machine');
   assert.equal(equipOf(ex('ex_smithbench')), 'smith');
   assert.equal(exLabel(ex('ua_bench')), 'Haltères');
+  // deux exercices distincts, chacun avec son nom et son historique
+  assert.equal(ex('ua_bench').name, 'Développé couché haltères');
+  assert.equal(ex('ex_chestpress').name, 'Développé couché à la machine');
+  assert.notEqual(ex('ua_bench').id, ex('ex_chestpress').id);
 });
 
 test('les variantes d’un même mouvement sont reliées, mais restent des exercices distincts', () => {
