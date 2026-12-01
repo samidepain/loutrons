@@ -2,7 +2,7 @@
 import { capFirst, clock, clockCls, daysBetween, esc, fmtDate, fmtKg, fmtRest, lowFirst, nbsp, num } from '../util.js';
 import { EQUIP, JUMP_PROTOCOL } from '../library.js';
 import { S } from '../store.js';
-import { activeWorkout, allTpl, bodyweight, dbMode, equipOf, exDef, expOf, history, itemsOf, jumpsOn, loadMult, sessionFocus, sessionGroups, setVolume, testDue, testForBlock, weekInfo, wName, workouts } from '../data.js';
+import { activeWorkout, allTpl, bodyweight, DB_SUFFIX, dbMode, perDb, equipOf, excluded, exDef, exLabel, expOf, variantsOf, history, itemsOf, jumpsOn, loadMult, sessionFocus, sessionGroups, setVolume, testDue, testForBlock, weekInfo, wName, workouts } from '../data.js';
 import { lastCardio, prSet, warmup } from '../engine.js';
 import { kneeChips } from '../render.js';
 import { painZones, ZONES } from '../pain.js';
@@ -131,6 +131,7 @@ function ssEx(it, w, idx, focus, L, round){
   const ed = S.setEdit && S.setEdit.ex === key && st.sets[S.setEdit.i] && st.sets[S.setEdit.i].done ? S.setEdit.i : -1;
   let h = '<div class="ss-ex' + (turn >= 0 || ed >= 0 || focus.ask === key ? ' cur' : '') + (fin ? ' complete' : '') + '" data-ex="' + esc(key) + '"><div class="ss-exh"><span class="ss-l" aria-hidden="true">' + L + '</span><div class="stack ex-h">'
     + '<h3 class="exname">' + esc(it.name) + '</h3><span class="presc">' + esc(prescOf(it, t)) + '</span></div></div>';
+  if (!st.skip) h += equipRow(it, w, idx, st);
   if (t.type && t.kg != null && !st.skip) h += '<p class="small ss-tg"><span class="pill ' + (PILL[t.type] || '') + '">' + esc(t.label) + '</span> ' + esc(kgLabel(it, t.kg)) + (Array.isArray(t.reps) ? ' × ' + t.reps.join(', ') : '') + '</p>';
   if (st.skip) h += '<p class="muted small">Passé pour aujourd’hui.</p><button type="button" class="btn sm" data-act="unskip" data-ex="' + esc(key) + '">Je le fais finalement</button>';
   else if (ed >= 0) h += curSet(it, w, ed, true, focus.cur === 'edit');
@@ -141,6 +142,19 @@ function ssEx(it, w, idx, focus, L, round){
   h += '<div class="row ex-acts">' + (hasMovement(e) ? '<button type="button" class="btn sm" data-act="move-open" data-v="' + esc(key) + '">Voir le mouvement</button>' : '') + '<button type="button" class="btn sm" data-act="pick-replace" data-i="' + idx + '">Remplacer</button>'
     + (!st.skip && !fin && !st.sets.some(s => s.done) ? '<button type="button" class="btn sm" data-act="skip" data-ex="' + esc(key) + '">Passer</button>' : '') + '</div>';
   return h + '</div>';
+}
+// Matériel de l'exercice (version 3.42) : une puce par équipement de ses variantes (barre, haltères, machine…). En choisir une autre remplace
+// l'exercice pour aujourd'hui, tant qu'aucune série n'est validée ; chaque variante garde son propre historique
+function equipRow(it, w, idx, st){
+  // Ordre fixe, celui de la famille (les puces ne bougent pas quand on change) ; une puce par équipement, l'exercice en cours pour le sien
+  const cur = exDef(it.ex) || it; const hid = excluded(); const byEq = new Map();
+  variantsOf(it.ex, true).filter(v => v.id === cur.id || (!w.ex[v.id] && hid.indexOf(v.id) < 0)).forEach(v => { const q = equipOf(v); if (q && (!byEq.has(q) || v.id === cur.id)) byEq.set(q, v); });
+  const opts = [...byEq.values()];
+  if (opts.length < 2) return '';
+  const locked = (st.sets || []).some(s => s.done);
+  return '<div class="eq-row"><span class="label">Matériel</span><div class="chips" role="group" aria-label="Matériel de ' + esc(it.name) + '">' + opts.map(v => { const on = v.id === cur.id;
+    return '<button type="button" class="chip txt' + (on ? ' on' : '') + '" data-act="eq-swap" data-i="' + idx + '" data-v="' + esc(v.id) + '" aria-pressed="' + on + '"' + (locked && !on ? ' disabled' : '') + '>' + esc(exLabel(v)) + '</button>'; }).join('') + '</div>'
+    + (locked ? '<p class="muted small">Séries déjà validées : le matériel ne change plus aujourd’hui.</p>' : '') + '</div>';
 }
 const PILL = { up:'good', reps:'acc', calib:'court', back:'court', deload:'court', down:'warn', reset:'warn', hold:'warn', confirm:'court', skip:'bad', opt:'', plyo:'acc', check:'' };
 // Équipement et consigne : « Haltères · 3 × 6-8 · repos 2 min 30 · 2 en réserve » (rien pour « Autre »)
@@ -189,7 +203,7 @@ const TROPHY = '<svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0
 const finished = (it, st) => it.kind === 'check' ? !!st.done : st.sets.length > 0 && st.sets.every(s => s.done);
 // Reps affichées : celles notées, sinon celles visées pour cette série, sinon le bas de la fourchette
 const repsOf = (it, s, t, i) => num(s.reps) != null ? num(s.reps) : (Array.isArray(t.reps) && t.reps[i] != null ? t.reps[i] : it.lo);
-const kgText = (it, v) => it.kind === 'bw' ? (v > 0 ? 'Lest ' + fmtKg(v) + ' kg' : 'PdC') : fmtKg(v) + ' kg';
+const kgText = (it, v) => it.kind === 'bw' ? (v > 0 ? 'Lest ' + fmtKg(v) + ' kg' : 'PdC') : fmtKg(v) + ' kg' + (perDb(it) ? DB_SUFFIX : '');
 // Une série en texte : « 49,5 kg × 6 », « PdC × 9 », « 4 sauts » ; charge encore inconnue (calibration) : « 6 reps »
 const setText = (it, s, t, i) => { if (it.kind === 'plyo') return it.lo + ' ' + it.unit; const v = num(s.kg) == null ? t.kg : num(s.kg); return it.kind === 'load' && v == null ? repsOf(it, s, t, i) + ' reps' : kgText(it, v) + ' × ' + repsOf(it, s, t, i); };
 
@@ -238,10 +252,11 @@ function openCard(it, w, idx, focus){
   const e = exDef(key) || it; const fin = finished(it, st);
   const presc = prescOf(it, t); const pillCls = PILL[t.type] || ''; const xp = expOf();
   let h = '<section class="card ex open' + (st.skip ? ' skipped' : '') + (fin ? ' complete' : '') + '" data-ex="' + esc(key) + '">';
-  h += '<div class="stack ex-h"><h3 class="exname">' + esc(it.name) + '</h3>' + (presc ? '<span class="presc">' + esc(presc) + '</span>' : '')
+  h += '<div class="stack ex-h"><h2 class="exname">' + esc(it.name) + '</h2>' + (presc ? '<span class="presc">' + esc(presc) + '</span>' : '')
     + '<div class="row ex-acts">' + (hasMovement(e) ? '<button type="button" class="btn sm" data-act="move-open" data-v="' + esc(key) + '">Voir le mouvement</button>' : '') + '<button type="button" class="btn sm" data-act="pick-replace" data-i="' + idx + '">Remplacer</button>'
     // Passer : seulement tant qu'aucune série n'est validée (machine prise, pas envie) ; la séance modèle ne change pas
     + (!st.skip && !fin && it.kind !== 'check' && !st.sets.some(s => s.done) ? '<button type="button" class="btn sm" data-act="skip" data-ex="' + esc(key) + '">Passer</button>' : '') + '</div></div>';
+  if (it.kind === 'load' || it.kind === 'bw') h += equipRow(it, w, idx, st);
   // Débutant déclaré : la consigne d'exécution est affichée dans la carte (ailleurs, elle est dans « Voir le mouvement »)
   if (xp === 'debut' && e.cue && it.kind !== 'check') h += '<p class="small cue-b">' + esc(e.cue) + '</p>';
   if (t.type && t.type !== 'check') {

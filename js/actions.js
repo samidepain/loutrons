@@ -1,5 +1,5 @@
 // Actions de l’interface : clics, saisies et changements.
-import { $, addDays, addMonths, capFirst, clone, fmtDate, fmtInt, fmtKg, mondayOf, nbsp, num, rid, stepValue, toast, today, toggleIn, undoToast, withDot } from './util.js';
+import { $, addDays, esc, addMonths, capFirst, clone, fmtDate, fmtInt, fmtKg, mondayOf, nbsp, num, rid, stepValue, toast, today, toggleIn, undoToast, withDot } from './util.js';
 import { DAY_ORDER, EXP, PROGRAMS } from './library.js';
 import { del, put, S } from './store.js';
 import { activeWorkout, allTpl, equipOf, moveGroup, sessionGroups, bodyweight, buildPlan, canon, excluded, exDef, itemsOf, mods, needsSetup, normSS, planOf, programOf, programRotation, progId, putSettings, rotationOf, rotationWith, saveTpl, sessionFocus, settings, snapItem, sportInfo, switchProgram, tplDef, tplEst, tplItems, tplLower, toggleLink, upgradeLegacy, upNext, weekInfo } from './data.js';
@@ -190,14 +190,18 @@ const mealLow = m => ((MEALS.find(x => x[0] === m) || ['', ''])[1]);
 // « Ajouté : 1 aliment », « Ajoutés : 3 aliments » (accord indépendant du nom des aliments et du repas)
 // Après un ajout dans la fenêtre d'ajout : on revient à sa liste, qui montre le repas complété (null : ajout depuis le journal, rien à rouvrir)
 const toSearch = F => F ? Object.assign(F, { mode:'search', sel:null, edit:null, ret:null, qid:null, unit:null, n:null, msg:null, renaming:false, nameDraft:null }) : null;
-// Émile mange l'aliment ajouté (version 3.40) : une petite scène de 1,5 s en bas à droite, qui ne reçoit aucun toucher et ne bloque rien.
-// Au plus une fois toutes les 45 s (ajouter plusieurs aliments d'affilée ne la répète pas), jamais avec « Réduire les animations »
+// Émile mange l'aliment ajouté (version 3.42) : Émile en entier (illustration officielle) entre par le bas, l'aliment vole jusqu'à sa bouche,
+// il mâche, une bulle dit « Miam ! » avec le nom de l'aliment, il saute de contentement et repart. 1,8 s en bas à droite, sans toucher reçu,
+// rien n'attend la fin. Au plus une fois toutes les 8 s ; avec « Réduire les animations », un simple fondu sans mouvement
 let munchAt = 0;
-function emileEats(meal){
-  if (lessMotion() || Date.now() - munchAt < 45000) return; munchAt = Date.now();
-  const el = document.createElement('div'); el.className = 'munch'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = '<span class="munch-food">' + ic(MEAL_ICON[meal] || 'food') + '</span><img src="icons/emile.png" alt="" width="64" height="64"><span class="munch-bits"><i></i><i></i><i></i></span>';
-  document.body.append(el); setTimeout(() => el.remove(), 1700);
+function emileEats(meal, name){
+  if (Date.now() - munchAt < 8000 || document.querySelector('.munch')) return; munchAt = Date.now();
+  const el = document.createElement('div'); el.className = 'munch' + (lessMotion() ? ' still' : ''); el.setAttribute('aria-hidden', 'true');
+  const label = String(name || '').trim(); const short = label.length > 22 ? label.slice(0, 21) + '…' : label;
+  el.innerHTML = '<span class="munch-bubble">Miam&nbsp;!' + (short ? '<small>' + esc(short) + '</small>' : '') + '</span><img class="munch-e" src="avatars/body/emile.webp" alt="" width="128" height="128"><span class="munch-food">' + ic(MEAL_ICON[meal] || 'food') + '</span><span class="munch-bits"><i></i><i></i><i></i></span>';
+  document.body.append(el);
+  if (lessMotion() && el.animate) el.animate([{ opacity:0 }, { opacity:1, offset:0.15 }, { opacity:1, offset:0.8 }, { opacity:0 }], { duration:1600, fill:'forwards' });
+  setTimeout(() => el.remove(), 1900);
 }
 const added = n => (n > 1 ? 'Ajoutés : ' : 'Ajouté : ') + n + ' aliment' + (n > 1 ? 's' : '');
 // Nom d'un repas enregistré : obligatoire, 40 caractères au plus
@@ -256,16 +260,18 @@ const A = {
   'setup-prog'(b){ const U = S.setup; U.prog = b.dataset.v; U.perWeek = PROGRAMS[U.prog] ? Math.min(6, PROGRAMS[U.prog].days.length) : 3; render(); },
   'setup-day'(b){ S.setup.days = toggleIn(S.setup.days, +b.dataset.v); render(); },
   'setup-per-week'(b){ S.setup.perWeek = +b.dataset.v; render(); },
-  'setup-exp'(b){ const U = S.setup; U.exp = U.exp === b.dataset.v ? null : b.dataset.v; render(); },
-  'set-exp'(b){ putSettings({ exp: b.dataset.v }); render(); toast(withDot('Expérience : ' + EXP[b.dataset.v][0].toLowerCase())); },
+  'setup-exp'(b){ S.setup.exp = b.dataset.v; render(); },
+  'set-exp'(b){ putSettings({ exp: b.dataset.v }); render(); toast(withDot('Niveau : ' + EXP[b.dataset.v][0].toLowerCase())); },
   'setup-restart'(b){ S.setup.restart = b.checked; },
   'setup-cancel'(){ S.setup = null; S.renaming = false; render(); },
   'setup-next'(){
     const U = S.setup;
-    if (U.step === 2) {
+    // Écran du niveau : un choix suffit (le bouton reste gris sans choix)
+    if (U.step === 2) { if (!U.exp) { toast('Choisis le niveau qui te ressemble le plus.'); return; } U.step = 3; $('#toast').hidden = true; render(); window.scrollTo(0, 0); return; }
+    if (U.step === 3) {
       const e = progError(U); if (e) { toast(e[0]); const i = e[1] && $(e[1]); if (i) i.focus(); return; }
       U.ask = ['sex', 'birth', 'height', 'weight'].filter(k => !U[k]);
-      U.step = 3; $('#toast').hidden = true; render(); window.scrollTo(0, 0); return;
+      U.step = 4; $('#toast').hidden = true; render(); window.scrollTo(0, 0); return;
     }
     if (!String(U.name || '').trim()) { toast('Indique ton prénom ou un pseudo.'); const i = $('#setup-name'); if (i) i.focus(); return; }
     const bad = ['birth', 'height', 'weight'].map(f => profileError(f, U[f])).find(Boolean);
@@ -280,7 +286,7 @@ const A = {
       if (!String(U.name || '').trim() || ['birth', 'height', 'weight'].some(f => profileError(f, U[f]))) { U.step = 1; A['setup-next'](); return; }
     }
     const pe = progError(U);
-    if (pe) { if (first) U.step = 2; render(); toast(pe[0]); const i = pe[1] && $(pe[1]); if (i) i.focus(); return; }
+    if (pe) { if (first) U.step = 3; render(); toast(pe[0]); const i = pe[1] && $(pe[1]); if (i) i.focus(); return; }
     if (first && U.n.on && planFor(setupData(U), U.n, today()).status === 'missing') { toast('Complète ce qu’il manque pour le calcul, ou choisis « Pas maintenant ».'); return; }
     // Le programme quitté est rangé avec ses séances, sa rotation et son objectif (switchProgram) ; un programme déjà enregistré revient tel quel
     const saved = String(U.prog).indexOf('saved:') === 0;
@@ -316,19 +322,19 @@ const A = {
   // « + » d'un habituel ou d'un récent : ajouté d'un geste avec la dernière quantité
   'fd-plus'(b){
     const t = quickTarget(b.dataset.m); const f = quickFoodOf(b.dataset.v, b.dataset.m, t.day, b.dataset.l); if (!f) return;
-    addEntries(t.day, copyEntries([f], t.meal)); S.food = toSearch(S.food); render(); toast(nbsp(withDot('Ajouté : ' + f.name))); emileEats(t.meal);
+    addEntries(t.day, copyEntries([f], t.meal)); S.food = toSearch(S.food); render(); toast(nbsp(withDot('Ajouté : ' + f.name))); emileEats(t.meal, f.name);
   },
   // « + » d'un repas passé : tout le repas copié, mêmes quantités
   'fd-again'(b){
     const t = quickTarget(b.dataset.m); const items = dayDoc(b.dataset.d).items.filter(i => i.meal === b.dataset.m); if (!items.length) return;
-    addEntries(t.day, copyEntries(items, t.meal)); S.food = toSearch(S.food); render(); emileEats(t.meal);
+    addEntries(t.day, copyEntries(items, t.meal)); S.food = toSearch(S.food); render(); emileEats(t.meal, items.length > 1 ? 'ton repas' : items[0].name);
     const lab = mealLabel(b.dataset.d, t.day);
     toast(nbsp(added(items.length) + ' (' + mealLow(b.dataset.m).toLowerCase() + ' ' + (lab === 'hier' ? 'd’hier' : 'de ' + lab) + ')'));
   },
   // « + » d'un repas enregistré : tous ses aliments, dans le repas choisi en haut de la fenêtre
   'fd-meal-add'(b){
     const q = S.docs.get(b.dataset.v); if (!q || !q.items || !q.items.length) return; const t = quickTarget(q.meal);
-    addEntries(t.day, copyEntries(q.items, t.meal)); S.food = toSearch(S.food); render(); emileEats(t.meal); toast(nbsp(added(q.items.length) + ' (« ' + q.name + ' »)'));
+    addEntries(t.day, copyEntries(q.items, t.meal)); S.food = toSearch(S.food); render(); emileEats(t.meal, q.name); toast(nbsp(added(q.items.length) + ' (« ' + q.name + ' »)'));
   },
   // Repas enregistrés : enregistrer un repas du journal (2 aliments au moins), détail, renommer, supprimer
   'fd-save-meal'(b){
@@ -381,7 +387,7 @@ const A = {
     if (F.edit) { const d = dayDoc(F.day); put('m_' + F.day, Object.assign({}, d, { items: d.items.map(i => i.id === F.edit ? entry : i) })); }
     else addEntry(F.day, entry);
     // Modifié depuis le journal, ou raccourci du journal : on y revient ; sinon la fenêtre d'ajout reste ouverte pour l'aliment suivant
-    S.food = (F.edit && !F.ret) || F.fromDay ? null : Object.assign(toSearch(F), { q:'' }); render(); toast(nbsp(withDot((F.edit ? 'Modifié : ' : 'Ajouté : ') + f.name))); if (!F.edit) emileEats(F.meal);
+    S.food = (F.edit && !F.ret) || F.fromDay ? null : Object.assign(toSearch(F), { q:'' }); render(); toast(nbsp(withDot((F.edit ? 'Modifié : ' : 'Ajouté : ') + f.name))); if (!F.edit) emileEats(F.meal, f.name);
   },
   // Toucher un aliment noté : dans le journal, ou dans « Dans ce repas » de la fenêtre d'ajout (ret : on revient à la fenêtre)
   'fd-edit'(b){
@@ -611,6 +617,12 @@ const A = {
     let v = num(inp ? inp.value : s[f]); if (v == null && f === 'reps') v = Array.isArray(t.reps) && t.reps[i] != null ? t.reps[i] : it.lo;
     s[f] = String(stepValue(v, +b.dataset.v, f === 'kg' ? (it.step || (exDef(key) || {}).step || 1) : 1));
     put(w.id, w); render();
+  },
+  // Matériel choisi dans la carte de l'exercice : l'exercice est remplacé par cette variante pour aujourd'hui (aucune série validée)
+  'eq-swap'(b){
+    const w = activeWorkout(); if (!w) return; const i = +b.dataset.i; const it = itemsOf(w)[i]; if (!it || it.ex === b.dataset.v) return;
+    const st = w.ex[it.ex]; if (st && st.sets.some(s => s.done)) return;
+    S.picker = { mode:'replace', idx:i, q:'', alsoTpl:false }; applyPick(b.dataset.v);
   },
   // Toute la séance : fenêtre avec les exercices dans l'ordre ; toucher l'un y va
   'sess-list'(){ S.sessList = true; S.setEdit = null; render(); window.scrollTo(0, 0); },

@@ -52,9 +52,13 @@ export const loadMult = e => dbMode(e) === 'pair' ? 2 : 1;
 // Volume d'une série = poids noté × reps × ce multiple : les haltères tenus ensemble (× 2), et les deux côtés quand les reps se
 // comptent par côté (unilatéral, ou alterné). Exemple : 2 haltères de 20 kg × 10 reps = 400 kg
 export const volMult = e => loadMult(e) * (e.uni || dbMode(e) === 'alt' ? 2 : 1);
+// Le poids noté est celui d'un haltère (deux en même temps, ou en alterné) : on l'écrit en toutes lettres partout où il s'affiche
+export const perDb = e => dbMode(e) === 'pair' || dbMode(e) === 'alt';
+export const DB_SUFFIX = ' par haltère';
 export function setVolume(e, kg, reps){ const k = num(kg), r = num(reps); return k > 0 && r > 0 ? k * r * volMult(e) : 0; }
 // Autres variantes du même mouvement (autre équipement), chacune avec son propre historique
-export function variantsOf(id){ const c = canon(id); const f = FAMILIES.find(g => g.indexOf(c) >= 0); return f ? f.filter(x => x !== c).map(exDef).filter(Boolean) : []; }
+// self : toute la famille dans son ordre, l'exercice compris
+export function variantsOf(id, self){ const c = canon(id); const f = FAMILIES.find(g => g.indexOf(c) >= 0); return f ? f.filter(x => self || x !== c).map(exDef).filter(Boolean) : []; }
 // Type d'un exercice dans les listes : son équipement (« Haltères », « Poulie »…), sinon son type (« Charge », « Poids du corps »…)
 export const exLabel = e => { const q = equipOf(e); return q && q !== 'autre' ? EQUIP[q] : KINDS[e.kind] || ''; };
 // Expérience déclarée (null : pas indiquée, l'appli fait comme avant)

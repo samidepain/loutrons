@@ -398,6 +398,8 @@ button.ss-cell.done{color:var(--ink)}
 .sg-t .n{font-weight:700;overflow-wrap:anywhere}
 .sg-t .m{font-size:var(--t-small);color:var(--muted)}
 .sg-row.complete .sg-t .n{color:var(--muted)}
+/* Matériel de l'exercice pendant la séance (version 3.42) : une puce par équipement de ses variantes */
+.eq-row{display:flex;flex-direction:column;gap:6px}
 /* Éditeur de séance : lier un exercice au suivant (superset), en bas de sa case */
 .item .ss-link{align-self:flex-start;min-height:44px;text-align:left}
 .ex .exname{font-family:var(--f-display);font-size:20px;font-weight:800;font-stretch:100%;line-height:1.15}
@@ -892,24 +894,28 @@ button.plus svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-widt
 .scan{position:relative;border-radius:var(--r);overflow:hidden;background:#000;aspect-ratio:4/3}
 .scan video{width:100%;height:100%;object-fit:cover;display:block}
 .scan .aim{position:absolute;left:10%;right:10%;top:30%;bottom:30%;border:3px solid var(--accent);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
-/* Émile mange l'aliment ajouté (version 3.40) : l'aliment vole vers lui, il mâche deux fois, saute de contentement et s'en va ; 1,5 s,
-   transform et opacity seulement, aucun toucher reçu ; jamais lancé avec « Réduire les animations » (actions.js) */
-.munch{position:fixed;right:12px;bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 150px);z-index:39;width:96px;height:84px;pointer-events:none}
-.munch img{position:absolute;right:8px;bottom:0;width:64px;height:64px;border-radius:50%;opacity:0;animation:munch-e 1.5s var(--ease) forwards}
-.munch-food{position:absolute;left:0;top:0;z-index:1;width:28px;height:28px;display:grid;place-items:center;color:var(--accent);opacity:0;animation:munch-f 1.5s linear forwards}
-.munch-food .ic{width:28px;height:28px;display:grid;place-items:center;background:none;border-radius:0;color:var(--accent)}
-.munch-food .ic svg{width:26px;height:26px;stroke-width:2.2}
-.munch-bits{position:absolute;right:30px;bottom:30px}
-.munch-bits i{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:0;animation:munch-b 1.5s ease-out forwards}
-.munch-bits i:nth-child(2){animation-delay:.08s}
-.munch-bits i:nth-child(3){animation-delay:.16s}
-@keyframes munch-e{0%{opacity:0;transform:translateY(14px) scale(.8)}14%{opacity:1;transform:none}38%{transform:none}46%{transform:scale(1.06,.9)}54%{transform:none}62%{transform:scale(1.06,.9)}70%{transform:none}80%{transform:translateY(-8px)}88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(10px) scale(.9)}}
-@keyframes munch-f{0%{opacity:0;transform:none}12%{opacity:1;transform:none}26%{transform:translate(26px,8px) scale(.85)}40%{opacity:1;transform:translate(42px,44px) scale(.5)}45%,100%{opacity:0;transform:translate(44px,48px) scale(.3)}}
-@keyframes munch-b{0%,46%{opacity:0;transform:none}52%{opacity:1}72%,100%{opacity:0;transform:translate(-14px,-10px)}}
+/* Émile mange l'aliment ajouté (version 3.42) : Émile en entier (avatars/body/emile.webp, bouche vers 49 % × 28 % de l'image) monte du bas,
+   l'aliment vole jusqu'à sa bouche, il mâche deux fois, bulle « Miam ! » avec le nom de l'aliment, petit saut, il redescend. 1,8 s,
+   transform et opacity seulement, aucun toucher reçu ; .still (Réduire les animations) : fondu seul, fait en JavaScript */
+.munch{position:fixed;right:4px;bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 120px);z-index:39;width:170px;height:150px;pointer-events:none}
+.munch-e{position:absolute;right:0;bottom:0;width:128px;height:128px;transform-origin:50% 95%;opacity:0;animation:munch-e 1.8s var(--ease) forwards;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}
+.munch-food{position:absolute;left:0;top:34px;z-index:1;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--surface-2);box-shadow:0 4px 10px rgba(0,0,0,.25);opacity:0;animation:munch-f 1.8s linear forwards}
+.munch-food .ic{width:28px;height:28px;background:none;color:var(--accent)}
+.munch-food .ic svg{width:22px;height:22px;stroke-width:2.2}
+.munch-bubble{position:absolute;right:96px;top:8px;max-width:150px;padding:6px 10px;border-radius:14px 14px 4px 14px;background:var(--ink);color:var(--bg);font-weight:800;font-size:14px;line-height:1.2;text-align:center;opacity:0;animation:munch-t 1.8s var(--ease) forwards}
+.munch-bubble small{display:block;font-weight:600;font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.munch-bits{position:absolute;right:58px;top:58px}
+.munch-bits i{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:0;animation:munch-b 1.8s ease-out forwards}
 .munch-bits i:nth-child(2){animation-name:munch-b2}
 .munch-bits i:nth-child(3){animation-name:munch-b3}
-@keyframes munch-b2{0%,46%{opacity:0;transform:none}52%{opacity:1}72%,100%{opacity:0;transform:translate(4px,-16px)}}
-@keyframes munch-b3{0%,46%{opacity:0;transform:none}52%{opacity:1}72%,100%{opacity:0;transform:translate(16px,-8px)}}
+.munch.still *{animation:none!important;opacity:1}
+.munch.still .munch-food,.munch.still .munch-bits{display:none}
+@keyframes munch-e{0%{opacity:0;transform:translateY(40px)}14%{opacity:1;transform:none}40%{transform:none}46%{transform:scale(1.04,.94)}52%{transform:none}58%{transform:scale(1.04,.94)}64%{transform:none}74%{transform:translateY(-10px)}82%{transform:none}90%{opacity:1;transform:none}100%{opacity:0;transform:translateY(40px)}}
+@keyframes munch-f{0%{opacity:0;transform:scale(.6)}10%{opacity:1;transform:none}24%{transform:translate(46px,-14px)}40%{opacity:1;transform:translate(90px,10px) scale(.5)}44%,100%{opacity:0;transform:translate(92px,12px) scale(.3)}}
+@keyframes munch-t{0%,48%{opacity:0;transform:translateY(6px) scale(.9)}56%{opacity:1;transform:none}84%{opacity:1;transform:none}94%,100%{opacity:0;transform:translateY(-4px)}}
+@keyframes munch-b{0%,44%{opacity:0;transform:none}50%{opacity:1}68%,100%{opacity:0;transform:translate(-14px,-10px)}}
+@keyframes munch-b2{0%,44%{opacity:0;transform:none}50%{opacity:1}68%,100%{opacity:0;transform:translate(4px,-16px)}}
+@keyframes munch-b3{0%,44%{opacity:0;transform:none}50%{opacity:1}68%,100%{opacity:0;transform:translate(16px,-8px)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>

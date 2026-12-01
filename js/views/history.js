@@ -1,7 +1,7 @@
 // Écran Historique.
 import { esc, fmtDateLong, fmtKg, nSeries, num } from '../util.js';
 import { S } from '../store.js';
-import { activeWorkout, countSets, itemsOf, validSets, wName, workouts } from '../data.js';
+import { activeWorkout, countSets, itemsOf, perDb, validSets, wName, workouts } from '../data.js';
 import { recordLog } from '../engine.js';
 
 const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>';
@@ -13,7 +13,7 @@ export function workoutLines(w){
     if (it.kind === 'check') { h += '<p>' + esc(it.name) + ' : ' + (st.done ? 'fait' : 'non fait') + '</p>'; return; }
     const vs = validSets(st.sets);
     if (!vs.length) { h += '<p class="muted">' + esc(it.name) + ' : ' + (st.skip ? 'non fait (prévu)' : 'aucune série') + '</p>'; return; }
-    h += '<p><b>' + esc(it.name) + '</b> : ' + (it.kind === 'plyo' ? nSeries(vs.length) : vs.map(x => (it.kind === 'bw' && !num(x.kg) ? 'PdC' : fmtKg(num(x.kg))) + '×' + x.reps).join(' · ')) + (st.rir != null ? ' · ' + (st.rir >= 4 ? '4+' : st.rir) + ' en réserve' : '') + '</p>';
+    h += '<p><b>' + esc(it.name) + '</b>' + (perDb(it) ? ' <span class="muted small">(kg par haltère)</span>' : '') + ' : ' + (it.kind === 'plyo' ? nSeries(vs.length) : vs.map(x => (it.kind === 'bw' && !num(x.kg) ? 'PdC' : fmtKg(num(x.kg))) + '×' + x.reps).join(' · ')) + (st.rir != null ? ' · ' + (st.rir >= 4 ? '4+' : st.rir) + ' en réserve' : '') + '</p>';
   });
   if (w.notes) h += '<p class="muted">Notes : ' + esc(w.notes) + '</p>';
   return h;

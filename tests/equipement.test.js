@@ -29,6 +29,8 @@ test('les variantes d’un même mouvement sont reliées, mais restent des exerc
   assert.deepEqual(ids.sort(), ['ex_chestpress', 'ex_smithbench', 'ua_bench']);
   assert.equal(variantsOf('ua_bench').some(e => e.id === 'ua_bench'), false);
   assert.deepEqual(variantsOf('ex_kbswing'), []);
+  // toute la famille dans un ordre fixe (puces « Matériel » de la séance), l'exercice compris
+  assert.deepEqual(variantsOf('ua_bench', true).map(e => e.id), ['lib_bench', 'ua_bench', 'ex_chestpress', 'ex_smithbench']);
 });
 
 test('barre, poulie, haltères, kettlebell, machine : l’équipement est reconnu ; poids du corps à part, rien pour le cardio', () => {

@@ -3,7 +3,7 @@ import { addDays, esc, fmtDate, fmtInt, fmtKg, mondayOf, nbsp, num, parseIso, to
 import { JUMP_PROTOCOL, MUSCLES } from '../library.js';
 import { S } from '../store.js';
 import { painEntries, painZones, PAIN_LIMIT, ZONES } from '../pain.js';
-import { allEx, blockRange, bodyDocs, canon, countSets, jumpsOn, kneeOn, nextSession, nextWeigh, perWeekOf, settings, testForBlock, tplDef, weekInfo, workouts } from '../data.js';
+import { allEx, blockRange, bodyDocs, canon, DB_SUFFIX, exDef, perDb, countSets, jumpsOn, kneeOn, nextSession, nextWeigh, perWeekOf, settings, testForBlock, tplDef, weekInfo, workouts } from '../data.js';
 import { blockReport, exerciseGains, exerciseProgress, fatigueCheck, muscleDone, musclePlanned, PERIODS, periodStart, prevPeriod, recordLog, setScore, weeklyRhythm } from '../engine.js';
 import { bars, chart, spark } from '../chart.js';
 import { viewHistory } from './history.js';
@@ -117,7 +117,7 @@ function strengthPage(P){
   // un record par exercice (le plus récent), en force estimée
   const seen = new Set(); const lastPerEx = inP.filter(r => !seen.has(r.id) && seen.add(r.id)).slice(0, 5);
   h += lastPerEx.length ? '<section class="card gold"><div class="ring-row"><span class="trophy" aria-hidden="true">' + TROPHY + '</span><div class="stack" style="gap:2px"><h2>Tes records</h2><span class="muted small">Force estimée, en kg</span></div></div>'
-      + lastPerEx.map(r => '<p class="rec-line"><span>' + esc(r.name) + '</span><span class="num">' + fmtKg(r.kg) + '&nbsp;kg <span class="muted small">+' + fmtKg(r.gain) + '&nbsp;kg · ' + esc(fmtDate(r.date)) + '</span></span></p>').join('') + '</section>'
+      + lastPerEx.map(r => '<p class="rec-line"><span>' + esc(r.name) + '</span><span class="num">' + fmtKg(r.kg) + '&nbsp;kg' + (perDb(exDef(r.id) || {}) ? DB_SUFFIX : '') + ' <span class="muted small">+' + fmtKg(r.gain) + '&nbsp;kg · ' + esc(fmtDate(r.date)) + '</span></span></p>').join('') + '</section>'
     : '<section class="card"><p class="muted">' + (recs.length ? 'Pas de record sur cette période.' : 'Tes records apparaissent dès ta 2e séance sur un même exercice.') + '</p></section>';
   const used = new Set(); workouts().forEach(w => Object.keys(w.ex || {}).forEach(k => used.add(canon(k))));
   const mine = allEx().filter(e => used.has(e.id) && (e.kind === 'load' || e.kind === 'bw' || e.kind === 'cardio')).map(e => ({ e, p: exerciseProgress(e.id) })).filter(x => x.p.last.length)
@@ -125,7 +125,7 @@ function strengthPage(P){
   if (!mine.length) return h;
   // même règle que la meilleure série de la fiche (poids du corps compris s'il est noté)
   const bestOf = (kind, x) => { const sc = setScore(kind); return x.sets.reduce((m, s) => !m || sc(s) > sc(m) ? s : m, null); };
-  const detail = (e, l) => e.kind === 'cardio' ? l.min + ' min' + (l.km ? ' · ' + fmtKg(l.km) + ' km' : '') : (s => (e.kind === 'bw' && !s.kg ? 'PdC' : fmtKg(s.kg) + ' kg') + ' × ' + s.reps)(bestOf(e.kind, l));
+  const detail = (e, l) => e.kind === 'cardio' ? l.min + ' min' + (l.km ? ' · ' + fmtKg(l.km) + ' km' : '') : (s => (e.kind === 'bw' && !s.kg ? 'PdC' : fmtKg(s.kg) + ' kg' + (perDb(e) ? DB_SUFFIX : '')) + ' × ' + s.reps)(bestOf(e.kind, l));
   const gains = exerciseGains();
   const row = x => { const g = gains[canon(x.e.id)]; const up = g && g.n >= 2 && g.best.kg > g.first.kg ? ' · force +' + fmtKg(r1(g.best.kg - g.first.kg)) + ' kg' : '';
     return '<button type="button" class="pick" data-act="ex-fiche" data-v="' + esc(x.e.id) + '"><span class="stack" style="gap:2px"><span class="n">' + esc(x.e.name) + '</span><span class="m">' + t(detail(x.e, x.p.last[0]) + ' · ' + fmtDate(x.p.last[0].date) + up) + '</span></span><span aria-hidden="true">›</span></button>'; };

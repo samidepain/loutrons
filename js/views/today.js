@@ -3,7 +3,7 @@
 // planification et, si le suivi est activé, l'alimentation du jour.
 import { addDays, capFirst, greeting, esc, fmtDate, fmtDateLong, fmtKg, lowFirst, mondayOf, nbsp, nSeries, num, parseIso, today, withDot } from '../util.js';
 import { S } from '../store.js';
-import { activeWorkout, activities, expOf, allTpl, backupDue, exDef, kneeEntries, lastWeighIn, nextWeigh, tplItems, weighDue, bodyweight, countSets, jumpsOn, kneeAlert, lastSessionGap, nextSession, tplLower, planDay, plannedDates, plannedSessions, settings, sportInfo, testForBlock, tplDef, weekGoal, weekInfo, weekProgress, wName, workouts } from '../data.js';
+import { activeWorkout, activities, DB_SUFFIX, expOf, perDb, allTpl, backupDue, exDef, kneeEntries, lastWeighIn, nextWeigh, tplItems, weighDue, bodyweight, countSets, jumpsOn, kneeAlert, lastSessionGap, nextSession, tplLower, planDay, plannedDates, plannedSessions, settings, sportInfo, testForBlock, tplDef, weekGoal, weekInfo, weekProgress, wName, workouts } from '../data.js';
 import { fatigueCheck, recentRecord } from '../engine.js';
 import { FLAG_LABEL, PAIN_LIMIT, painAdvice, painZones, ZONES } from '../pain.js';
 import { useShare } from '../backup.js';
@@ -16,6 +16,7 @@ import { activitiesLine, lineCard, waterLine } from './activity.js';
 import { EFFORT, effortOf, sessionKcal, sessionMin, sportPlanned } from '../energy.js';
 import { introCard } from './intro.js';
 import { foodTodayCard } from './food.js';
+import { expChoice } from './profile.js';
 
 // Choix de l'effort d'une séance terminée (il règle sa dépense) ; aussi sur l'écran de fin de séance
 export function effortChoice(sw){
@@ -52,13 +53,13 @@ function planCard(d, plan, aw, doneToday, tpls){
 // Record des 7 derniers jours (force estimée, calculé sur l'historique) : carte dorée, seulement quand il y en a un
 function recordCard(d){
   const r = S.loaded ? recentRecord(d) : null; if (!r) return '';
-  return '<section class="card gold"><div class="ring-row"><span class="trophy" aria-hidden="true">' + TROPHY + '</span><div class="stack rec-t"><h3>Nouveau record</h3><span class="small">' + esc(r.name) + '</span><span class="muted small num">' + esc(nbsp(fmtKg(r.kg) + ' kg estimés · +' + fmtKg(r.gain) + ' · ' + fmtDate(r.date))) + '</span></div></div></section>';
+  return '<section class="card gold"><div class="ring-row"><span class="trophy" aria-hidden="true">' + TROPHY + '</span><div class="stack rec-t"><h3>Nouveau record</h3><span class="small">' + esc(r.name) + '</span><span class="muted small num">' + esc(nbsp(fmtKg(r.kg) + ' kg estimés' + (perDb(exDef(r.id) || {}) ? DB_SUFFIX : '') + ' · +' + fmtKg(r.gain) + ' · ' + fmtDate(r.date))) + '</span></div></div></section>';
 }
 
 // Conseil replié par défaut (avatar, titre, chevron) pour laisser la place aux suivis du jour ; les alertes (rang 2 : retour après une pause,
 // fatigue, genou) restent ouvertes car elles touchent la séance. Le titre est repris du <h3> de la bulle (déjà échappé).
 function foldEmile(html, top){
-  if (!html || top === 2) return html;
+  if (!html || top === 2 || top === 0) return html;
   if (S.emileOpen) return html + '<button type="button" class="link emile-more" data-act="emile-open" aria-expanded="true">Réduire le conseil</button>';
   const t = (html.match(/<h3>(.*?)<\/h3>/) || [])[1] || 'Conseil d’Émile';
   return '<section class="card line"><div class="line-row"><button type="button" class="line-h e-fold" data-act="emile-open" aria-expanded="false"><img src="icons/emile.png" alt="" width="32" height="32"><span class="n">' + t + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></section>';
@@ -69,7 +70,7 @@ function heldNames(z){
   const ns = nextSession(); const t = ns && tplDef(ns); if (!t || !ZONES[z].hits) return [];
   return tplItems(t).map(it => exDef(it.ex)).filter(e => e && (e.kind === 'load' || e.kind === 'bw') && ZONES[z].hits(e)).map(e => e.name).slice(0, 4);
 }
-// Conseils d'Émile du jour, du plus important au moins important (rang 1 : demande une réponse ; 2 : alerte ; 3 : sauvegarde ; 4 : rappel ; 5 : semaine)
+// Conseils d'Émile du jour, du plus important au moins important (rang 0 : question à poser une fois, ouverte en premier ; rang 1 : demande une réponse ; 2 : alerte ; 3 : sauvegarde ; 4 : rappel ; 5 : semaine)
 function emileCards(d, wk, goal){
   const q = [];
   // Retour après plus de 14 jours sans séance : la reprise est expliquée (rang 2, comme une alerte)
@@ -83,9 +84,11 @@ function emileCards(d, wk, goal){
     if (fat) q.push({ rank:2, html: emile('<p>' + esc(hey('Ta force baisse sur ' + fat.drops.length + ' exercices sur ' + fat.compared + ' cette semaine : ' + fat.drops.join(', ') + '.')) + (fat.avgSleep != null && fat.avgSleep < 7 ? ' Ton sommeil moyen ces derniers jours est de ' + fmtKg(Math.round(fat.avgSleep * 10) / 10) + ' h.' : '') + ' Avancer la semaine de décharge peut t’aider à récupérer.</p><div class="row"><button type="button" class="btn primary" data-act="fatigue-deload">Avancer la décharge</button><button type="button" class="btn" data-act="fatigue-ignore">Ignorer cette semaine</button></div>', { title:'Fatigue probable', tone:'warn', close:'fatigue-ignore' }) });
     if (kneeAlert()) q.push({ rank:2, html: emile('<p>Genou au-dessus de 3/10 ces 10 derniers jours : pas de sauts, charges maintenues sur les exercices qui sollicitent le genou. Si ça ne redescend pas, consulte un kiné ou un médecin du sport.</p>', { title:'Genou', tone:'bad', key:'knee:' + kneeEntries().filter(k => k.v > 3).map(k => k.date).sort().pop() }) });
     painZones().filter(z => z !== 'knee').forEach(z => { const a = painAdvice(z, heldNames(z)); if (a) q.push({ rank:2, html: emile(a.lines.map(l => '<p>' + esc(nbsp(l)) + '</p>').join(''), { title:a.title, tone:a.tone, key:a.key }) }); });
+    // Niveau pas encore indiqué (accueil fait avant la version 3.42) : Émile le demande une fois, ouvert comme une alerte ; un toucher suffit
+    if (!expOf() && settings().name) q.push({ rank:0, html: emile('<p>' + esc(nbsp(hey('Quel est ton niveau en musculation ? J’adapte mes explications et ma prudence. Tu pourras le changer dans ton profil.'))) + '</p>' + expChoice(null, 'set-exp'), { title:'Ton niveau', key:'exp-ask' }) });
     // Débutant déclaré avec 36 séances terminées (environ 3 mois à 3 séances par semaine, règle de l'appli) : Émile propose de passer intermédiaire
     const nDone = workouts().filter(w => w.status === 'terminée').length;
-    if (expOf() === 'debut' && nDone >= 36) q.push({ rank:4, html: emile('<p>' + esc(nbsp(hey('Tu as déjà ' + nDone + ' séances : tu as sans doute passé le cap débutant. Si les mouvements te sont familiers, passe en intermédiaire : mes conseils seront plus courts.'))) + '</p><button type="button" class="btn" data-act="set-exp" data-v="inter">Passer en intermédiaire</button>', { title:'Ton expérience', key:'exp-up' }) });
+    if (expOf() === 'debut' && nDone >= 36) q.push({ rank:4, html: emile('<p>' + esc(nbsp(hey('Tu as déjà ' + nDone + ' séances : tu as sans doute passé le cap débutant. Si les mouvements te sont familiers, passe en intermédiaire : mes conseils seront plus courts.'))) + '</p><button type="button" class="btn" data-act="set-exp" data-v="inter">Passer en intermédiaire</button>', { title:'Ton niveau', key:'exp-up' }) });
     if (weighDue(d)) q.push({ rank:4, html: emile('<p>' + esc(nbsp(hey(withDot('Ta dernière pesée date du ' + fmtDate(lastWeighIn().date)) + ' Une pesée toutes les 2 semaines suffit pour suivre ton poids. Pèse-toi ce matin, avant de manger, et si possible le même jour de la semaine que d’habitude.'))) + '</p><button type="button" class="btn" data-act="weigh-now">Noter mon poids</button>', { title:'Pesée', key:'weigh:' + mondayOf(d) }) });
     if (backupDue()) {
       const le = settings().lastExport;

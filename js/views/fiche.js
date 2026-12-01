@@ -2,7 +2,7 @@
 import { e1rm, esc, fmtDate, fmtKg, fmtRest, parseIso } from '../util.js';
 import { DB_MODES } from '../library.js';
 import { S } from '../store.js';
-import { bodyweight, dbMode, excluded, exDef, exLabel, history, variantsOf } from '../data.js';
+import { bodyweight, DB_SUFFIX, dbMode, excluded, perDb, exDef, exLabel, history, variantsOf } from '../data.js';
 import { exerciseProgress } from '../engine.js';
 import { chart } from '../chart.js';
 import { movementBlock } from './movement.js';
@@ -22,12 +22,12 @@ function progressPart(e, pr){
     return h + '</div>';
   }
   const bw = bodyweight(); const tot = kg => e.kind === 'bw' ? (bw || 0) + kg : kg;
-  if (pr.best) h += '<p>Meilleure série : <b class="num">' + (e.kind === 'bw' && !pr.best.kg ? 'PdC' : fmtKg(pr.best.kg) + ' kg') + ' × ' + pr.best.reps + '</b> · ' + esc(fmtDate(pr.best.date)) + (pr.best.e1rm != null ? ' · force estimée ' + fmtKg(pr.best.e1rm) + ' kg' : '') + '</p>';
+  if (pr.best) h += '<p>Meilleure série : <b class="num">' + (e.kind === 'bw' && !pr.best.kg ? 'PdC' : fmtKg(pr.best.kg) + ' kg' + (perDb(e) ? DB_SUFFIX : '')) + ' × ' + pr.best.reps + '</b> · ' + esc(fmtDate(pr.best.date)) + (pr.best.e1rm != null ? ' · force estimée ' + fmtKg(pr.best.e1rm) + ' kg' : '') + '</p>';
   // même courbe que l'ancien bloc « Par exercice » de Progrès : force estimée, ou total de reps sans poids de corps noté
   const hist = history(e.id, null).slice().reverse();
   if (e.kind === 'load' || bw) h += '<p class="muted small">Force estimée d’après ta meilleure série' + (e.kind === 'bw' ? ', poids du corps compris' : '') + '.</p>' + chart([{ pts: hist.map(x => ({ x: parseIso(x.date).getTime(), y: Math.round(Math.max.apply(null, x.sets.map(s => e1rm(tot(s.kg), s.reps))) * 10) / 10 })) }], { label:'Force estimée en kg', unit:'kg', empty:'Fais cet exercice une première fois pour voir ta courbe.' });
   else h += '<p class="muted small">Total de reps par séance. Note ton poids de corps pour voir la force estimée.</p>' + chart([{ pts: hist.map(x => ({ x: parseIso(x.date).getTime(), y: x.sets.reduce((a, s) => a + s.reps, 0) })) }], { label:'Total de reps', unit:'reps', empty:'Fais cet exercice une première fois pour voir ta courbe.' });
-  h += '<div class="scroll"><table class="tbl"><thead><tr><th>Date</th><th>Séries</th><th>Réserve</th></tr></thead><tbody>' + pr.last.map(x => '<tr><td>' + esc(fmtDate(x.date)) + (x.deload ? ' <span class="pill court">déch.</span>' : '') + '</td><td>' + x.sets.map(s => (e.kind === 'bw' && !s.kg ? 'PdC' : fmtKg(s.kg)) + '×' + s.reps).join(' · ') + '</td><td class="num">' + (x.rir == null ? '—' : (x.rir >= 4 ? '4+' : x.rir)) + '</td></tr>').join('') + '</tbody></table></div>';
+  h += '<div class="scroll"><table class="tbl"><thead><tr><th>Date</th><th>Séries' + (perDb(e) ? ' (kg par haltère)' : '') + '</th><th>Réserve</th></tr></thead><tbody>' + pr.last.map(x => '<tr><td>' + esc(fmtDate(x.date)) + (x.deload ? ' <span class="pill court">déch.</span>' : '') + '</td><td>' + x.sets.map(s => (e.kind === 'bw' && !s.kg ? 'PdC' : fmtKg(s.kg)) + '×' + s.reps).join(' · ') + '</td><td class="num">' + (x.rir == null ? '—' : (x.rir >= 4 ? '4+' : x.rir)) + '</td></tr>').join('') + '</tbody></table></div>';
   return h + '</div>';
 }
 export function viewFiche(){

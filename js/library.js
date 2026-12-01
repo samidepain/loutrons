@@ -199,7 +199,7 @@ export const FAMILIES = [
   ['lib_ohext','ex_dbohext'], ['ub_rope','ex_pushdownbar'], ['ua_lat','ex_cablelat'], ['ua_rear','ex_reversemachine','ex_cablerearfly'], ['ex_shrugbar','ex_shrugdb'],
   ['ex_lunge','ex_walklunge','lib_revlunge','ex_splitsquat','lib_bulgarian'], ['la_calf','ex_smithcalf','ex_singlecalf']
 ];
-// Expérience en musculation (version 3.40), réglage facultatif `settings.exp` : il adapte les explications et la prudence, jamais les hausses de charge
+// Niveau en musculation (version 3.40), réglage `settings.exp` : il adapte les explications et la prudence, jamais les hausses de charge
 export const EXP = { debut:['Débutant','Moins de 6 mois de pratique régulière, ou une reprise après une longue pause.'], inter:['Intermédiaire','6 mois à 2 ans de pratique : tu connais les mouvements de base.'],
   conf:['Confirmé','2 à 5 ans de pratique : tu règles seul tes charges et ta technique.'], expert:['Expert','Plus de 5 ans de pratique structurée : tes progrès sont plus lents et plus fins.'] };
 // Séances modèles des programmes de départ. focusNoJump / cutNoJump : textes utilisés quand le module détente est désactivé (les sauts sont alors retirés).

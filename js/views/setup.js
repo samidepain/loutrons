@@ -1,5 +1,5 @@
 // Premier lancement et changement de programme.
-import { esc, today } from '../util.js';
+import { esc, nbsp, today } from '../util.js';
 import { DAY_ORDER, DAY_SHORT, PROGRAMS } from '../library.js';
 import { S } from '../store.js';
 import { progId, programOf, savedPrograms, savedTplCount, settings } from '../data.js';
@@ -14,12 +14,14 @@ export function newSetup(mode){ return { mode, step:1, name: settings().name || 
 export function viewSetup(){
   const U = S.setup; const first = U.mode === 'welcome';
   let h = '';
-  if (first && U.step === 3) return viewSetupFood(U);
-  if (first && U.step !== 2) {
+  // Accueil en 4 écrans (version 3.42) : toi, ton niveau, ton entraînement, ton alimentation
+  if (first && U.step === 4) return viewSetupFood(U);
+  if (first && U.step === 2) return viewSetupLevel(U);
+  if (first && U.step !== 3) {
     // Écran 1 : bienvenue et « Toi »
     h += '<section class="card welcome"><img class="hero-logo" src="icons/logo.png" alt="La loutre des Loutrons qui soulève une barre" width="128" height="128"><h1>Bienvenue chez les Loutrons</h1><p class="muted small">Tout reste sur ce téléphone, sans compte. Pense à exporter une sauvegarde de temps en temps, depuis ton profil (le rond en haut à droite).</p></section>';
     h += emile('<p>Salut ! Moi, c’est Émile, ton coach. Note tes séances : je calcule tes objectifs de charge et de reps à partir des précédentes, et je te conseille au fil des semaines.</p>');
-    h += '<section class="card"><span class="label">Étape 1 sur 3</span><h3>Toi</h3><label class="f"><span>Prénom ou pseudo</span><input id="setup-name" data-u="name" value="' + esc(U.name) + '" autocomplete="nickname" required></label>' + sexChips('setup-sex', U.sex);
+    h += '<section class="card"><span class="label">Étape 1 sur 4</span><h3>Toi</h3><label class="f"><span>Prénom ou pseudo</span><input id="setup-name" data-u="name" value="' + esc(U.name) + '" autocomplete="nickname" required></label>' + sexChips('setup-sex', U.sex);
     h += '<label class="f"><span>Date de naissance</span><input type="date" id="setup-birth" data-u="birth" value="' + esc(U.birth) + '" max="' + today() + '"></label>';
     h += '<div class="fields"><label class="f"><span>Taille (cm)</span><input class="n" id="setup-height" data-u="height" inputmode="decimal" value="' + esc(U.height) + '" placeholder="ex. 180"></label>';
     h += '<label class="f"><span>Poids (kg)</span><input class="n" id="setup-weight" data-u="weight" inputmode="decimal" value="' + esc(U.weight) + '" placeholder="ex. 75"></label></div>';
@@ -28,9 +30,7 @@ export function viewSetup(){
   }
   // Écran 2 de l'accueil, ou changement de programme
   if (first) {
-    h += '<div class="row between"><button type="button" class="link" data-act="setup-back" data-back>‹ Retour</button><span class="label">Étape 2 sur 3</span></div><h1>Ton entraînement</h1>';
-    // Expérience (facultative) : les conseils s'y adaptent ; elle ne fait jamais monter les charges plus vite
-    h += '<section class="card"><h3>Ton expérience en musculation</h3><p class="muted small">Choisis ce qui te ressemble le plus. Tu pourras la changer dans ton profil.</p>' + expChoice(U.exp, 'setup-exp') + '</section>';
+    h += '<div class="row between"><button type="button" class="link" data-act="setup-back" data-back>‹ Retour</button><span class="label">Étape 3 sur 4</span></div><h1>Ton entraînement</h1>';
   } else {
     h += '<div class="row between"><h1>Ton programme</h1><button type="button" class="link" data-act="setup-cancel">Fermer</button></div>' + programCard();
   }
@@ -55,9 +55,17 @@ export function viewSetup(){
   h += first ? '<button type="button" class="btn primary big" data-act="setup-next">Continuer</button>' : '<button type="button" class="btn primary big" data-act="setup-done">' + (reprise ? 'Reprendre ce programme' : U.prog === 'custom' ? 'Créer ce programme' : 'Passer à ce programme') + '</button>';
   return h;
 }
-// Écran 3 de l'accueil : suivre son alimentation ou non. U.ask : données de l'écran 1 encore manquantes, demandées ici.
+// Écran 2 de l'accueil : le niveau sportif (version 3.42). Il règle le détail des conseils et la prudence du début, jamais la vitesse
+// de hausse des charges, qui suit les séances réellement faites
+function viewSetupLevel(U){
+  let h = '<div class="row between"><button type="button" class="link" data-act="setup-back" data-back>‹ Retour</button><span class="label">Étape 2 sur 4</span></div><h1>Ton niveau</h1>';
+  h += emile('<p>' + nbsp('Dis-moi où tu en es en musculation : j’adapte mes explications et ma prudence. Tu pourras le changer quand tu progresses.') + '</p>');
+  h += '<section class="card"><h3>Ton niveau en musculation</h3>' + expChoice(U.exp, 'setup-exp') + '</section>';
+  return h + '<button type="button" class="btn primary big" data-act="setup-next"' + (U.exp ? '' : ' disabled') + '>Continuer</button>';
+}
+// Écran 4 de l'accueil : suivre son alimentation ou non. U.ask : données de l'écran 1 encore manquantes, demandées ici.
 function viewSetupFood(U){
-  let h = '<div class="row between"><button type="button" class="link" data-act="setup-back" data-back>‹ Retour</button><span class="label">Étape 3 sur 3</span></div><h1>Ton alimentation</h1>';
+  let h = '<div class="row between"><button type="button" class="link" data-act="setup-back" data-back>‹ Retour</button><span class="label">Étape 4 sur 4</span></div><h1>Ton alimentation</h1>';
   h += '<section class="card">' + emile('<p>Veux-tu suivre ton alimentation ? Je calcule tes besoins en calories et en protéines, et un rythme réaliste si tu veux perdre de la masse grasse ou prendre de la masse musculaire.</p>');
   h += '<div class="chips" role="group">' + [['1', 'Oui'], ['0', 'Pas maintenant']].map(o => '<button type="button" class="chip txt' + ((U.n.on ? '1' : '0') === o[0] ? ' on' : '') + '" data-act="setup-n-on" data-v="' + o[0] + '" aria-pressed="' + ((U.n.on ? '1' : '0') === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
   if (U.n.on) {

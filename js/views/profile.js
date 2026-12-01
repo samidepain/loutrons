@@ -18,9 +18,9 @@ import { badges, XP, xpState } from '../levels.js';
 import { ic } from '../icons.js';
 
 // « Tu es un loutron ou une loutronne ? » : facultatif, un second appui sur le choix l'annule
-// Expérience en musculation (version 3.40) : quatre choix avec une phrase pour se situer ; à l'accueil et dans « Informations personnelles »
+// Niveau en musculation (version 3.40, réglage `exp`) : quatre choix avec une phrase pour se situer ; accueil, Aujourd'hui (une fois) et « Informations personnelles »
 export function expChoice(cur, act){
-  return '<div class="stack exp-picks" role="group" aria-label="Expérience en musculation">' + Object.keys(EXP).map(k => '<button type="button" class="pick' + (cur === k ? ' on' : '') + '" data-act="' + act + '" data-v="' + k + '" aria-pressed="' + (cur === k) + '"><span class="stack" style="gap:2px"><span class="n">' + EXP[k][0] + '</span><span class="m">' + esc(EXP[k][1]) + '</span></span><span aria-hidden="true">' + (cur === k ? '✓' : '') + '</span></button>').join('') + '</div>';
+  return '<div class="stack exp-picks" role="group" aria-label="Niveau en musculation">' + Object.keys(EXP).map(k => '<button type="button" class="pick' + (cur === k ? ' on' : '') + '" data-act="' + act + '" data-v="' + k + '" aria-pressed="' + (cur === k) + '"><span class="stack" style="gap:2px"><span class="n">' + EXP[k][0] + '</span><span class="m">' + esc(EXP[k][1]) + '</span></span><span aria-hidden="true">' + (cur === k ? '✓' : '') + '</span></button>').join('') + '</div>';
 }
 export function sexChips(act, val){
   return '<div class="stack" style="gap:6px"><span class="label">Tu es un loutron ou une loutronne ?</span><div class="chips" role="group">' +
@@ -86,7 +86,7 @@ function settingsToi(){
   const s = settings(); const pesees = bodyDocs().filter(b => num(b.weight) > 0); const last = pesees[pesees.length - 1]; const who = String(s.name || '').trim();
   const vide = 'À indiquer'; const age = s.birth ? Math.floor((Date.parse(today()) - Date.parse(s.birth)) / 31557600000) : null;
   let h = lineCard('p-name', 'Prénom ou pseudo', who || vide, '', '<label class="f"><span>Prénom ou pseudo (obligatoire)</span><input id="set-name" value="' + esc(s.name || '') + '" autocomplete="nickname"></label>');
-  h += lineCard('p-exp', 'Expérience en musculation', EXP[s.exp] ? EXP[s.exp][0] : vide, '', '<p class="muted small">Elle règle le détail des conseils et la prudence du début, jamais la vitesse de hausse des charges : celle-ci suit tes séances.</p>' + expChoice(s.exp, 'set-exp'));
+  h += lineCard('p-exp', 'Niveau en musculation', EXP[s.exp] ? EXP[s.exp][0] : vide, '', '<p class="muted small">Il règle le détail des conseils et la prudence du début, jamais la vitesse de hausse des charges : celle-ci suit tes séances.</p>' + expChoice(s.exp, 'set-exp'));
   h += lineCard('p-sex', 'Tu es', s.sex === 'm' ? 'Loutron' : s.sex === 'f' ? 'Loutronne' : vide, '', sexChips('set-sex', s.sex));
   h += lineCard('p-birth', 'Date de naissance', s.birth ? fmtDateYear(s.birth) + ' · ' + age + ' ans' : vide, '', '<label class="f"><span>Date de naissance</span><input type="date" id="set-birth" value="' + esc(s.birth || '') + '" max="' + today() + '"></label>');
   h += lineCard('p-height', 'Taille', s.height == null ? vide : fmtKg(num(s.height)) + ' cm', '', '<label class="f"><span>Taille (cm)</span><input class="n" id="set-height" inputmode="decimal" value="' + esc(s.height == null ? '' : fmtKg(num(s.height))) + '" placeholder="ex. 180"></label>');
