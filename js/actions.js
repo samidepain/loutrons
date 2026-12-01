@@ -1,8 +1,8 @@
 // Actions de l’interface : clics, saisies et changements.
 import { $, addDays, addMonths, capFirst, clone, fmtDate, fmtInt, fmtKg, mondayOf, nbsp, num, rid, stepValue, toast, today, toggleIn, undoToast, withDot } from './util.js';
-import { DAY_ORDER, PROGRAMS } from './library.js';
+import { DAY_ORDER, EXP, PROGRAMS } from './library.js';
 import { del, put, S } from './store.js';
-import { activeWorkout, allTpl, bodyweight, buildPlan, canon, excluded, exDef, itemsOf, mods, needsSetup, normSS, planOf, programOf, programRotation, progId, putSettings, rotationOf, rotationWith, saveTpl, sessionFocus, settings, snapItem, sportInfo, switchProgram, tplDef, tplEst, tplItems, tplLower, toggleLink, upgradeLegacy, upNext, weekInfo } from './data.js';
+import { activeWorkout, allTpl, equipOf, moveGroup, sessionGroups, bodyweight, buildPlan, canon, excluded, exDef, itemsOf, mods, needsSetup, normSS, planOf, programOf, programRotation, progId, putSettings, rotationOf, rotationWith, saveTpl, sessionFocus, settings, snapItem, sportInfo, switchProgram, tplDef, tplEst, tplItems, tplLower, toggleLink, upgradeLegacy, upNext, weekInfo } from './data.js';
 import { findPRs, initItem, prSet } from './engine.js';
 import { downloadFile, exportFile, importable, useShare } from './backup.js';
 import { requestWake, startRest, stopRest, unlockAudio, updateRest } from './timers.js';
@@ -23,6 +23,8 @@ import { actDoc, actPreview, liters } from './views/activity.js';
 import { avatarOf, ITEMS } from './avatar.js';
 import { xpState } from './levels.js';
 import { drawShare, sendShare } from './views/social.js';
+import { totText } from './views/session.js';
+import { ic, MEAL_ICON } from './icons.js';
 
 // Supprime une séance perso (jamais une séance de base) et la retire de la rotation et du planning ; faux si elle n'existe pas ou est de base
 function deleteTpl(id){
@@ -111,7 +113,7 @@ function setField(t){
 // Rotation figée : l'ordre actuel et les séances hors rotation (une séance non citée entrerait sinon d'elle-même dans la rotation)
 function frozenRot(){ const rot = rotationOf(); return { rotation: rot.slice(), rotOff: allTpl().map(t => t.id).filter(id => rot.indexOf(id) < 0) }; }
 function moveRot(id, dir){ const f = frozenRot(); const i = f.rotation.indexOf(id); const j = i + dir; if (i < 0 || j < 0 || j >= f.rotation.length) return; f.rotation[i] = f.rotation[j]; f.rotation[j] = id; putSettings(f); render(); }
-function resetSession(){ S.sessOpen = null; S.rirAsk = null; S.setEdit = null; S.move = null; }
+function resetSession(){ S.sessOpen = null; S.rirAsk = null; S.setEdit = null; S.move = null; S.sessList = null; }
 const lessMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Après une validation ou l'ouverture d'un exercice : la série en cours (#cur) reste visible entre l'en-tête de la séance et le minuteur
 function showCurrent(){
@@ -188,6 +190,15 @@ const mealLow = m => ((MEALS.find(x => x[0] === m) || ['', ''])[1]);
 // « Ajouté : 1 aliment », « Ajoutés : 3 aliments » (accord indépendant du nom des aliments et du repas)
 // Après un ajout dans la fenêtre d'ajout : on revient à sa liste, qui montre le repas complété (null : ajout depuis le journal, rien à rouvrir)
 const toSearch = F => F ? Object.assign(F, { mode:'search', sel:null, edit:null, ret:null, qid:null, unit:null, n:null, msg:null, renaming:false, nameDraft:null }) : null;
+// Émile mange l'aliment ajouté (version 3.40) : une petite scène de 1,5 s en bas à droite, qui ne reçoit aucun toucher et ne bloque rien.
+// Au plus une fois toutes les 45 s (ajouter plusieurs aliments d'affilée ne la répète pas), jamais avec « Réduire les animations »
+let munchAt = 0;
+function emileEats(meal){
+  if (lessMotion() || Date.now() - munchAt < 45000) return; munchAt = Date.now();
+  const el = document.createElement('div'); el.className = 'munch'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<span class="munch-food">' + ic(MEAL_ICON[meal] || 'food') + '</span><img src="icons/emile.png" alt="" width="64" height="64"><span class="munch-bits"><i></i><i></i><i></i></span>';
+  document.body.append(el); setTimeout(() => el.remove(), 1700);
+}
 const added = n => (n > 1 ? 'Ajoutés : ' : 'Ajouté : ') + n + ' aliment' + (n > 1 ? 's' : '');
 // Nom d'un repas enregistré : obligatoire, 40 caractères au plus
 function savedName(){ const i = $('#sm-name'); const v = i ? i.value.trim() : ''; if (!v || v.length > 40) { toast('Donne un nom à ce repas.'); if (i) i.focus(); return ''; } return v; }
@@ -231,7 +242,7 @@ function choice(v){ const p = String(v).split(':'); return p[0] === 'sport' && p
 function firstChoice(){ const mine = mySports(); const last = settings().lastAct; return mine.indexOf(last) >= 0 || !mine.length ? last || 'run' : mine[0]; }
 const A = {
   // Chaque onglet retrouve sa position ; toucher l'onglet affiché remonte en haut
-  tab(b){ const before = screenOf().key; const was = S.view; S.view = b.dataset.v; S.confirm = null; S.picker = null; S.draft = null; S.bilan = null; S.renaming = false; S.calMonth = null; S.calDay = null; S.day = null; S.plan = null; S.avatar = null; S.fiche = null; S.stat = null; S.move = null; S.exQ = ''; S.food = null; S.act = null; S.share = null; if (S.setup && S.setup.mode === 'change') S.setup = null;
+  tab(b){ const before = screenOf().key; const was = S.view; S.view = b.dataset.v; S.confirm = null; S.sessList = null; S.picker = null; S.draft = null; S.bilan = null; S.renaming = false; S.calMonth = null; S.calDay = null; S.day = null; S.plan = null; S.avatar = null; S.fiche = null; S.stat = null; S.move = null; S.exQ = ''; S.food = null; S.act = null; S.share = null; if (S.setup && S.setup.mode === 'change') S.setup = null;
     render(); if (was === b.dataset.v && before === screenOf().key) window.scrollTo({ top:0, behavior:'smooth' }); },
   // Aujourd'hui : ouvrir ou fermer une ligne compacte, afficher les autres conseils d'Émile, liens vers Séances et Alimentation
   'today-open'(b){ S.todayOpen = S.todayOpen === b.dataset.v ? null : b.dataset.v; render(); },
@@ -245,6 +256,8 @@ const A = {
   'setup-prog'(b){ const U = S.setup; U.prog = b.dataset.v; U.perWeek = PROGRAMS[U.prog] ? Math.min(6, PROGRAMS[U.prog].days.length) : 3; render(); },
   'setup-day'(b){ S.setup.days = toggleIn(S.setup.days, +b.dataset.v); render(); },
   'setup-per-week'(b){ S.setup.perWeek = +b.dataset.v; render(); },
+  'setup-exp'(b){ const U = S.setup; U.exp = U.exp === b.dataset.v ? null : b.dataset.v; render(); },
+  'set-exp'(b){ putSettings({ exp: b.dataset.v }); render(); toast(withDot('Expérience : ' + EXP[b.dataset.v][0].toLowerCase())); },
   'setup-restart'(b){ S.setup.restart = b.checked; },
   'setup-cancel'(){ S.setup = null; S.renaming = false; render(); },
   'setup-next'(){
@@ -276,6 +289,7 @@ const A = {
     if (first) {
       patch.name = String(U.name || '').trim(); patch.modules = { knee:false, jumps:false, sport:false }; patch.created = today();
       if (U.sex) patch.sex = U.sex;
+      if (U.exp) patch.exp = U.exp;
       if (U.birth) patch.birth = U.birth;
       if (num(U.height) != null) patch.height = num(U.height);
       if (U.n.on) patch.nutrition = { on:true, activity:U.n.activity, goal:U.n.goal, target:num(U.n.target), by:U.n.by || null, start:{ date:today(), weight:num(U.weight) } };
@@ -302,19 +316,19 @@ const A = {
   // « + » d'un habituel ou d'un récent : ajouté d'un geste avec la dernière quantité
   'fd-plus'(b){
     const t = quickTarget(b.dataset.m); const f = quickFoodOf(b.dataset.v, b.dataset.m, t.day, b.dataset.l); if (!f) return;
-    addEntries(t.day, copyEntries([f], t.meal)); S.food = toSearch(S.food); render(); toast(nbsp(withDot('Ajouté : ' + f.name)));
+    addEntries(t.day, copyEntries([f], t.meal)); S.food = toSearch(S.food); render(); toast(nbsp(withDot('Ajouté : ' + f.name))); emileEats(t.meal);
   },
   // « + » d'un repas passé : tout le repas copié, mêmes quantités
   'fd-again'(b){
     const t = quickTarget(b.dataset.m); const items = dayDoc(b.dataset.d).items.filter(i => i.meal === b.dataset.m); if (!items.length) return;
-    addEntries(t.day, copyEntries(items, t.meal)); S.food = toSearch(S.food); render();
+    addEntries(t.day, copyEntries(items, t.meal)); S.food = toSearch(S.food); render(); emileEats(t.meal);
     const lab = mealLabel(b.dataset.d, t.day);
     toast(nbsp(added(items.length) + ' (' + mealLow(b.dataset.m).toLowerCase() + ' ' + (lab === 'hier' ? 'd’hier' : 'de ' + lab) + ')'));
   },
   // « + » d'un repas enregistré : tous ses aliments, dans le repas choisi en haut de la fenêtre
   'fd-meal-add'(b){
     const q = S.docs.get(b.dataset.v); if (!q || !q.items || !q.items.length) return; const t = quickTarget(q.meal);
-    addEntries(t.day, copyEntries(q.items, t.meal)); S.food = toSearch(S.food); render(); toast(nbsp(added(q.items.length) + ' (« ' + q.name + ' »)'));
+    addEntries(t.day, copyEntries(q.items, t.meal)); S.food = toSearch(S.food); render(); emileEats(t.meal); toast(nbsp(added(q.items.length) + ' (« ' + q.name + ' »)'));
   },
   // Repas enregistrés : enregistrer un repas du journal (2 aliments au moins), détail, renommer, supprimer
   'fd-save-meal'(b){
@@ -367,7 +381,7 @@ const A = {
     if (F.edit) { const d = dayDoc(F.day); put('m_' + F.day, Object.assign({}, d, { items: d.items.map(i => i.id === F.edit ? entry : i) })); }
     else addEntry(F.day, entry);
     // Modifié depuis le journal, ou raccourci du journal : on y revient ; sinon la fenêtre d'ajout reste ouverte pour l'aliment suivant
-    S.food = (F.edit && !F.ret) || F.fromDay ? null : Object.assign(toSearch(F), { q:'' }); render(); toast(nbsp(withDot((F.edit ? 'Modifié : ' : 'Ajouté : ') + f.name)));
+    S.food = (F.edit && !F.ret) || F.fromDay ? null : Object.assign(toSearch(F), { q:'' }); render(); toast(nbsp(withDot((F.edit ? 'Modifié : ' : 'Ajouté : ') + f.name))); if (!F.edit) emileEats(F.meal);
   },
   // Toucher un aliment noté : dans le journal, ou dans « Dans ce repas » de la fenêtre d'ajout (ret : on revient à la fenêtre)
   'fd-edit'(b){
@@ -583,7 +597,7 @@ const A = {
       // Série qui bat la meilleure force estimée des séances d'avant : annoncée tout de suite (même règle que l'écran de fin)
       const pr = prSet(w, it); const rec = pr && pr.i === i;
       if (nxt) toast((rec ? 'Nouveau record ! ' : '') + 'Enchaîne : ' + nxt.name);
-      else { if (rec) toast('Nouveau record sur ' + it.name + ' !'); if (it.kind !== 'plyo') startRest(it.rest || 90, after ? 'Prochain : ' + after.name : (left >= 0 ? 'Série ' + (left + 1) + '/' + st.sets.length + ' ensuite · ' : 'Terminé · ') + it.name);
+      else { if (rec) toast('Nouveau record sur ' + it.name + ' !'); if (it.kind !== 'plyo') startRest(it.rest || 90, after ? 'Prochain : ' + after.name : it.ss && left >= 0 ? 'Tour ' + (left + 1) + '/' + st.sets.length + ' ensuite' : (left >= 0 ? 'Série ' + (left + 1) + '/' + st.sets.length + ' ensuite · ' : 'Terminé · ') + it.name);
       else startRest(60, after ? 'Prochain : ' + after.name : 'Récupère avant la série suivante'); }
     } else { s.done = false; if (S.rirAsk === key) S.rirAsk = null; }
     S.setEdit = null; put(w.id, w); render(); showCurrent(); S.justDone = null;
@@ -598,6 +612,12 @@ const A = {
     s[f] = String(stepValue(v, +b.dataset.v, f === 'kg' ? (it.step || (exDef(key) || {}).step || 1) : 1));
     put(w.id, w); render();
   },
+  // Toute la séance : fenêtre avec les exercices dans l'ordre ; toucher l'un y va
+  'sess-list'(){ S.sessList = true; S.setEdit = null; render(); window.scrollTo(0, 0); },
+  'sess-list-close'(){ S.sessList = null; render(); },
+  'sess-pick'(b){ S.sessList = null; A['ex-open'](b); },
+  // Superset : un tour de plus = une série de plus pour chaque exercice du superset qui n'est pas passé
+  'ss-addset'(b){ const w = activeWorkout(); if (!w) return; b.dataset.v.split(',').forEach(k => { const st = w.ex[k]; if (!st || st.skip) return; const last = st.sets[st.sets.length - 1]; st.sets.push({ kg: last ? last.kg : null, reps:null, done:false }); }); put(w.id, w); render(); },
   // Ouvrir un autre exercice pendant la question des reps en réserve revient à la passer (rien n'est noté)
   'ex-open'(b){ const w = activeWorkout(); if (w && S.rirAsk && sessionFocus(w, { ask:S.rirAsk }).open.indexOf(b.dataset.v) < 0) S.rirAsk = null; S.sessOpen = b.dataset.v; S.setEdit = null; render(); showOpen(b.dataset.v); },
   // « Voir le mouvement » : fenêtre ouverte depuis la séance ; la pause fige l'alternance des photos sans redessiner
@@ -704,6 +724,8 @@ const A = {
   'edit-ex'(b){ const e = exDef(b.dataset.v); if (!e) return; const d = clone(e); delete d.id; delete d.custom; S.draft = { kind:'ex', isNew:false, id:e.id, data:d }; render(); window.scrollTo(0, 0); },
   'e-kind'(b){ S.draft.data.kind = b.dataset.v; if (b.dataset.v === 'plyo' && !S.draft.data.unit) S.draft.data.unit = 'sauts'; render(); },
   'e-cat'(b){ S.draft.data.cat = b.dataset.v; render(); },
+  'e-eq'(b){ S.draft.data.eq = b.dataset.v; render(); },
+  'e-db'(b){ S.draft.data.db = b.dataset.v; render(); },
   'e-mp'(b){ const m = S.draft.data.muscles; m.p = toggleIn(m.p, b.dataset.v); m.s = (m.s || []).filter(x => m.p.indexOf(x) < 0); render(); },
   'e-ms'(b){ const m = S.draft.data.muscles; m.s = toggleIn(m.s, b.dataset.v); m.p = (m.p || []).filter(x => m.s.indexOf(x) < 0); render(); },
   'e-flag'(b){ S.draft.data[b.dataset.v] = b.checked; },
@@ -716,6 +738,9 @@ const A = {
     if (isSet && !(e.muscles.p || []).length) { toast('Choisis au moins un muscle principal.'); return; }
     const out = { name:String(e.name).trim(), kind:e.kind, cat:e.cat || 'iso', sets:num(e.sets) || 3, lo:lo || 1, hi:hi || lo || 1, rest:num(e.rest) || 90, step:num(e.step) || 2.5, unit:e.unit || '', uni:!!e.uni, knee:!!e.knee, back:!!e.back, muscles:{ p:(e.muscles.p || []).slice(), s:(e.muscles.s || []).slice() }, cue:e.cue || '' };
     if (e.optional) out.optional = true;
+    // Équipement choisi (sinon déduit du nom) et façon de tenir les haltères : champs facultatifs, ignorés par une version plus ancienne
+    if (e.kind === 'load' && e.eq) out.eq = e.eq;
+    if (e.kind === 'load' && (e.eq || equipOf(Object.assign({ id:D.id }, e))) === 'halteres' && e.db) out.db = e.db;
     // Cardio : une seule « série », sa durée ; les allures restent celles de la bibliothèque
     if (e.kind === 'cardio') Object.assign(out, { cat:'cardio', sets:1, hi:out.lo, rest:0, unit:'min' });
     const id = D.id || ('c' + rid());
@@ -767,7 +792,12 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.matches('[data-f]')) { setField(t); return; }
+  if (t.matches('[data-f]')) {
+    setField(t);
+    // Deux haltères : la charge totale sous la série suit la saisie
+    if (t.dataset.f === 'kg') { const el = document.getElementById('tot-' + t.dataset.ex + '-' + t.dataset.i); const w = activeWorkout(); const it = w && itemsOf(w).find(x => x.ex === t.dataset.ex); if (el && it) el.textContent = totText(it, t.value); }
+    return;
+  }
   if (t.matches('[data-u]') && S.setup) { S.setup[t.dataset.u] = t.value; return; }
   if (t.matches('[data-pq]') && S.picker) { S.picker.q = t.value; const l = $('#pick-list'); if (l) l.innerHTML = pickerList(); return; }
   if (t.matches('[data-xq]')) { S.exQ = t.value; const l = $('#ex-list'); if (l) l.innerHTML = exerciseList(); return; }
@@ -873,7 +903,7 @@ document.addEventListener('pointerup', turnEnd); document.addEventListener('poin
 // de 300 ms sur la ligne (sinon la page défile), ou tout de suite depuis la poignée ; à la souris, dès que le pointeur bouge (sur une ligne
 // balayable, un geste horizontal reste un balayage). Les autres lignes s'écartent pendant le déplacement, qui reste entre la première et
 // la dernière ; près du haut ou du bas de l'écran la page défile toute seule ; l'ordre est gardé au lâcher. Clavier : flèches sur la poignée.
-const DRAG_ROWS = '.rot-row[data-rot], .it-row';
+const DRAG_ROWS = '.rot-row[data-rot], .it-row, .sg-row';
 let drag = null; let dragMute = 0;
 function dragStart(x, y, target, touch){
   dragEnd(false);
@@ -921,6 +951,8 @@ function dragEnd(commit){
   if (moved) {
     // Éditeur de séance : l'ordre change dans le brouillon (enregistré avec la séance) ; rotation : enregistrée tout de suite
     if (d.row.matches('.it-row')) { const a = S.draft.data.items; a.splice(d.to, 0, a.splice(d.from, 1)[0]); normSS(a); }
+    // Séance en cours : l'ordre des exercices (un superset bouge en entier) est enregistré tout de suite ; les séries restent rangées par exercice
+    else if (d.row.matches('.sg-row')) moveSession(d.from, d.to);
     else { const f = frozenRot(); f.rotation.splice(d.to, 0, f.rotation.splice(d.from, 1)[0]); putSettings(f); }
     // la ligne rejoint sa place, puis l'écran est redessiné dans le nouvel ordre
     d.row.style.transform = 'translateY(' + (d.to > d.from ? d.tops[d.to] + d.hs[d.to] - d.hs[d.from] - d.tops[d.from] : d.tops[d.to] - d.tops[d.from]) + 'px)';
@@ -931,7 +963,7 @@ function dragEnd(commit){
   }, lessMotion() ? 0 : 220);
 }
 // Le clic qui suit un déplacement ne doit pas ouvrir la ligne lâchée
-document.addEventListener('click', e => { if (Date.now() < dragMute && e.target.closest && e.target.closest('.it-row')) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('click', e => { if (Date.now() < dragMute && e.target.closest && e.target.closest('.it-row, .sg-row')) { e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('touchstart', e => { if (e.touches.length === 1) dragStart(e.touches[0].clientX, e.touches[0].clientY, e.target, true); else dragEnd(false); }, { passive:true });
 document.addEventListener('touchmove', e => { if (drag) dragMove(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive:false });
 document.addEventListener('touchend', () => dragEnd(true)); document.addEventListener('touchcancel', () => dragEnd(false));
@@ -944,6 +976,7 @@ document.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); })
 document.addEventListener('keydown', e => {
   const g = e.target.closest && e.target.closest('.rot-grip'); const dir = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!g || !dir) return;
   e.preventDefault();
+  if (g.closest('.sg-row')) { const i = +g.dataset.i; if (moveSession(i, i + dir)) { render(); const at = document.querySelector('.sg-row .rot-grip[data-i="' + (i + dir) + '"]'); if (at) at.focus(); } return; }
   if (g.closest('.it-row')) {
     const a = S.draft.data.items; const i = +g.dataset.i; const j = i + dir; if (j < 0 || j >= a.length) return;
     a.splice(j, 0, a.splice(i, 1)[0]); normSS(a); render(); const at = document.querySelector('.it-row .rot-grip[data-i="' + j + '"]'); if (at) at.focus(); return;
@@ -951,3 +984,33 @@ document.addEventListener('keydown', e => {
   const id = g.dataset.v; moveRot(id, dir);
   const again = Array.from(document.querySelectorAll('.rot-grip')).find(x => x.dataset.v === id); if (again) again.focus();
 });
+
+// Séance en cours : changer l'ordre des groupes (exercice seul ou superset entier) ; faux si rien ne bouge
+function moveSession(from, to){
+  const w = activeWorkout(); if (!w) return false; const n = sessionGroups(w).length; if (from === to || to < 0 || to >= n) return false;
+  w.items = moveGroup(itemsOf(w), from, to); put(w.id, w); return true;
+}
+// Séance : balayer l'exercice affiché vers la gauche (suivant) ou vers la droite (précédent). Jamais depuis un champ, les − et +, les puces
+// ou une ligne balayable, ni depuis le bord gauche ; le geste doit être franchement horizontal (sinon c'est un défilement de la page)
+let flick = null;
+function goGroup(dir){
+  const w = activeWorkout(); if (!w) return; const g = sessionGroups(w); const f = sessionFocus(w, { open:S.sessOpen, ask:S.rirAsk });
+  let gi = g.findIndex(x => x.some(it => f.open.indexOf(it.ex) >= 0)); if (gi < 0) gi = g.length;
+  const k = gi + dir; if (k >= 0 && k < g.length) A['ex-open']({ dataset:{ v:g[k][0].ex } });
+}
+document.addEventListener('touchstart', e => {
+  flick = null; if (e.touches.length !== 1 || !e.target.closest) return; const t = e.touches[0];
+  const stage = e.target.closest('#app .sess-stage'); if (!stage || t.clientX < 24 || e.target.closest('input, textarea, select, .stepper, .chips, .rir-ask, .sw')) return;
+  flick = { x0:t.clientX, y0:t.clientY, stage, on:false, dx:0 };
+}, { passive:true });
+document.addEventListener('touchmove', e => {
+  const f = flick; if (!f) return; const t = e.touches[0]; const dx = t.clientX - f.x0, dy = t.clientY - f.y0;
+  if (!f.on) { if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) { flick = null; return; } if (Math.abs(dx) < 12 || Math.abs(dx) < 1.5 * Math.abs(dy)) return; f.on = true; }
+  f.dx = dx; if (!lessMotion()) { f.stage.style.transition = 'none'; f.stage.style.transform = 'translateX(' + Math.round(dx * 0.35) + 'px)'; }
+}, { passive:true });
+document.addEventListener('touchend', () => {
+  const f = flick; flick = null; if (!f || !f.on) return;
+  f.stage.style.transition = ''; f.stage.style.transform = '';
+  if (Math.abs(f.dx) > 70) goGroup(f.dx < 0 ? 1 : -1);
+});
+document.addEventListener('touchcancel', () => { if (flick) { flick.stage.style.transition = ''; flick.stage.style.transform = ''; } flick = null; });

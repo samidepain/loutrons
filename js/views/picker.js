@@ -1,8 +1,7 @@
 // Choix d’un exercice (ajouter ou remplacer).
 import { esc } from '../util.js';
-import { KINDS } from '../library.js';
 import { S } from '../store.js';
-import { activeWorkout, canon, exDef, itemsOf, offeredEx, searchEx } from '../data.js';
+import { activeWorkout, canon, exDef, exLabel, itemsOf, offeredEx, searchEx, variantsOf } from '../data.js';
 
 export function pickerList(){
   const P = S.picker; const q = (P.q || '').trim();
@@ -15,11 +14,14 @@ export function pickerList(){
   // Avec une recherche, on garde l'ordre de la recherche ; sans recherche, les exercices du même muscle d'abord
   list = list.map(e => ({ e, s:score(e) }));
   if (!q) list.sort((a, b) => b.s - a.s || a.e.name.localeCompare(b.e.name, 'fr'));
-  const row = x => '<button type="button" class="pick" data-act="pick" data-v="' + esc(x.e.id) + '"><span class="stack" style="gap:2px"><span class="n">' + esc(x.e.name) + '</span><span class="m">' + esc(KINDS[x.e.kind] || '') + ((x.e.muscles.p || []).length ? ' · ' + x.e.muscles.p.join(', ') : '') + (x.e.custom ? ' · perso' : '') + '</span></span><span aria-hidden="true">›</span></button>';
+  const row = x => '<button type="button" class="pick" data-act="pick" data-v="' + esc(x.e.id) + '"><span class="stack" style="gap:2px"><span class="n">' + esc(x.e.name) + '</span><span class="m">' + esc(exLabel(x.e)) + ((x.e.muscles.p || []).length ? ' · ' + x.e.muscles.p.join(', ') : '') + (x.e.custom ? ' · perso' : '') + '</span></span><span aria-hidden="true">›</span></button>';
   if (q) return list.map(row).join('') || '<p class="empty">Aucun exercice trouvé. Crée-le avec le bouton ci-dessus.</p>';
-  const same = list.filter(x => x.s >= 3); const rest = list.filter(x => x.s < 3);
-  let h = '';
+  // Remplacer (version 3.40) : d'abord le même mouvement avec un autre équipement (machine prise, pas d'haltères libres…), chacun avec son historique
+  const vars = new Set(ref ? variantsOf(ref.ex || ref.id).map(e => e.id) : []);
+  const alt = list.filter(x => vars.has(x.e.id)); const same = list.filter(x => x.s >= 3 && !vars.has(x.e.id)); const rest = list.filter(x => x.s < 3 && !vars.has(x.e.id));
+  let h = alt.length ? '<span class="label">Même mouvement, autre équipement</span>' + alt.map(row).join('') : '';
   if (ref && same.length) h += '<span class="label">Même muscle</span>' + same.map(row).join('') + '<span class="label">Autres exercices</span>';
+  else if (alt.length && rest.length) h += '<span class="label">Autres exercices</span>';
   h += rest.map(row).join('');
   return h || '<p class="empty">Aucun exercice trouvé. Crée-le avec le bouton ci-dessus.</p>';
 }

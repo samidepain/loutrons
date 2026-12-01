@@ -1,6 +1,6 @@
 // Accès aux données : réglages, exercices, séances modèles, planning, historique.
 import { addDays, capFirst, clone, daysBetween, e1rm, lowFirst, mondayOf, norm, num, parseIso, rid, today } from './util.js';
-import { ALIAS, BASE_EX, BASE_TPL, DAY_NOTES, DAY_ORDER, M, PROGRAMS } from './library.js';
+import { ALIAS, BASE_EX, BASE_TPL, DAY_NOTES, DAY_ORDER, DB, EQ, EQUIP, EXP, FAMILIES, KINDS, M, PROGRAMS } from './library.js';
 import { put, S } from './store.js';
 
 export function settings(){ return S.docs.get('settings') || {}; }
@@ -34,6 +34,31 @@ export function upgradeLegacy(){
     excluded: s.excluded || ['lib_bulgarian'] }));
 }
 export function canon(id){ return ALIAS[id] || id; }
+// Équipement d'un exercice à la charge (version 3.40) : choisi dans l'exercice (`eq`), sinon dans la bibliothèque (EQ), sinon lu dans son nom
+export function equipOf(e){
+  if (!e) return null; if (e.kind === 'bw') return 'pdc'; if (e.kind !== 'load') return null;
+  if (e.eq && EQUIP[e.eq]) return e.eq; const id = canon(e.ex || e.id); if (id && EQ[id]) return EQ[id];
+  const n = norm(e.name || '');
+  if (/smith/.test(n)) return 'smith'; if (/kettlebell/.test(n)) return 'kettlebell'; if (/haltere/.test(n)) return 'halteres';
+  if (/poulie|corde/.test(n)) return 'poulie';
+  if (/machine|presse|leg extension|leg curl|hack|pec fly|abduction|mollets assis|donkey/.test(n)) return 'machine';
+  if (/barre|\bez\b|trap bar|rack pull|souleve de terre|good morning|t-bar|squat avant|box squat|hip thrust|\brdl\b|rowing menton|pupitre|curl inverse|prise serree/.test(n)) return 'barre';
+  return 'autre';
+}
+// Haltères : deux en même temps (pair), un seul (one), en alterné (alt) ; null pour un autre équipement
+export function dbMode(e){ if (equipOf(e) !== 'halteres') return null; const m = e.db || DB[canon(e.ex || e.id)]; return m === 'one' || m === 'alt' ? m : 'pair'; }
+// Charge totale tenue pour un poids noté : deux haltères en même temps = 2 × le poids d'un haltère ; jamais doublée sinon
+export const loadMult = e => dbMode(e) === 'pair' ? 2 : 1;
+// Volume d'une série = poids noté × reps × ce multiple : les haltères tenus ensemble (× 2), et les deux côtés quand les reps se
+// comptent par côté (unilatéral, ou alterné). Exemple : 2 haltères de 20 kg × 10 reps = 400 kg
+export const volMult = e => loadMult(e) * (e.uni || dbMode(e) === 'alt' ? 2 : 1);
+export function setVolume(e, kg, reps){ const k = num(kg), r = num(reps); return k > 0 && r > 0 ? k * r * volMult(e) : 0; }
+// Autres variantes du même mouvement (autre équipement), chacune avec son propre historique
+export function variantsOf(id){ const c = canon(id); const f = FAMILIES.find(g => g.indexOf(c) >= 0); return f ? f.filter(x => x !== c).map(exDef).filter(Boolean) : []; }
+// Type d'un exercice dans les listes : son équipement (« Haltères », « Poulie »…), sinon son type (« Charge », « Poids du corps »…)
+export const exLabel = e => { const q = equipOf(e); return q && q !== 'autre' ? EQUIP[q] : KINDS[e.kind] || ''; };
+// Expérience déclarée (null : pas indiquée, l'appli fait comme avant)
+export const expOf = () => EXP[settings().exp] ? settings().exp : null;
 function cueOf(base){
   if (kneeOn() && base.cueKnee) return base.cueKnee;
   if (sportOn() && base.cueSport) return base.cueSport.replace('{sport}', lowFirst(sportInfo().name));
@@ -252,13 +277,19 @@ export function itemsOf(w){
   if (w.items) return w.items;
   return Object.keys(w.ex || {}).map(k => { const e = exDef(k); return Object.assign(e ? snapItem(e, {}) : { name:k, kind:'load', sets:3, lo:8, hi:12 }, { ex:k }); });
 }
+// Groupes d'une liste d'exercices : un exercice seul, ou un superset (exercices voisins de même repère)
+export function groupItems(items){ const groups = []; items.forEach(it => { const g = groups[groups.length - 1]; if (it.ss && g && g[0].ss === it.ss) g.push(it); else groups.push([it]); }); return groups; }
+export const sessionGroups = w => groupItems(itemsOf(w));
+// Pendant la séance : déplacer un groupe entier (un superset garde ses exercices ensemble et dans leur ordre) ; séries et charges
+// restent dans w.ex, rangées par exercice, donc rien n'est perdu
+export function moveGroup(items, from, to){ const g = groupItems(items); if (!g[from] || to < 0 || to >= g.length) return items.slice(); g.splice(to, 0, g.splice(from, 1)[0]); return [].concat(...g); }
 // Séance en cours : exercices ouverts (un groupe : un exercice seul ou un superset), série en cours, question des reps en réserve en attente.
 // ui : { open: exercice ouvert à la main, ask: exercice qui attend ses reps en réserve }
 export function sessionFocus(w, ui){
   const items = itemsOf(w); const u = ui || {}; const st = k => (w.ex || {})[k];
   const passed = it => !st(it.ex) || !!st(it.ex).skip;
   const finished = it => { const s = st(it.ex); if (!s) return false; return it.kind === 'check' ? !!s.done : s.sets.length > 0 && s.sets.every(x => x.done); };
-  const groups = []; items.forEach(it => { const g = groups[groups.length - 1]; if (it.ss && g && g[0].ss === it.ss) g.push(it); else groups.push([it]); });
+  const groups = groupItems(items);
   const groupOf = k => groups.find(g => g.some(it => it.ex === k));
   const ask = u.ask && groupOf(u.ask) && finished(groupOf(u.ask).find(it => it.ex === u.ask)) ? u.ask : null;
   const g = ask ? groupOf(ask) : (u.open && groupOf(u.open)) || groups.find(gr => gr.some(it => !passed(it) && !finished(it)));
@@ -279,7 +310,8 @@ export function upNext(w, ui){
   return f.turn ? itemsOf(w).find(it => it.ex === f.turn.ex) || null : null;
 }
 export function snapItem(e, it){
-  return { ex:e.id, name:e.name, kind:e.kind, cat:e.cat || 'iso', step:e.step || 2.5,
+  const eq = equipOf(e); const db = dbMode(e);
+  return { ex:e.id, name:e.name, kind:e.kind, cat:e.cat || 'iso', step:e.step || 2.5, eq, db,
     sets: it.sets || e.sets || 3, lo: it.lo || e.lo || 8, hi: it.hi || e.hi || 12, rest: it.rest || e.rest || 90,
     ss: it.ss || null, unit:e.unit || '', uni:!!e.uni, knee:!!e.knee, optional:!!e.optional, muscles:e.muscles || M() };
 }

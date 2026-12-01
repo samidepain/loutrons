@@ -3,6 +3,9 @@
 export const $ = (s, el) => (el || document).querySelector(s);
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const pad = n => String(n).padStart(2, '0');
+// Chrono de séance : temps écoulé depuis l'heure de début (« 12:05 »), calculé à chaque affichage, jamais compté par l'interface
+export const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + pad(s % 60); };
+export const clockCls = ms => { const m = ms / 60000; return 'clock' + (m >= 90 ? ' bad' : m >= 75 ? ' warn' : ''); };
 export const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 export const parseIso = s => { const p = String(s).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
 export const today = () => iso(new Date());

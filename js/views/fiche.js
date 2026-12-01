@@ -1,8 +1,8 @@
 // Fiche d’un exercice : tes progrès (s'il a déjà été fait), photos du mouvement, muscles travaillés, consignes.
 import { e1rm, esc, fmtDate, fmtKg, fmtRest, parseIso } from '../util.js';
-import { KINDS } from '../library.js';
+import { DB_MODES } from '../library.js';
 import { S } from '../store.js';
-import { bodyweight, excluded, exDef, history } from '../data.js';
+import { bodyweight, dbMode, excluded, exDef, exLabel, history, variantsOf } from '../data.js';
 import { exerciseProgress } from '../engine.js';
 import { chart } from '../chart.js';
 import { movementBlock } from './movement.js';
@@ -35,11 +35,15 @@ export function viewFiche(){
   const e = exDef(S.fiche);
   if (!e || e.deleted) return back + '<p class="empty">Cet exercice n’existe plus.</p>';
   const p = presc(e); const pr = exerciseProgress(e.id);
-  let h = back + '<section class="card"><div class="stack" style="gap:4px"><h2>' + esc(e.name) + '</h2><span class="muted small">' + esc(KINDS[e.kind] || '') + (p ? ' · ' + esc(p) : '') + (e.custom ? ' · perso' : '') + '</span></div>';
+  let h = back + '<section class="card"><div class="stack" style="gap:4px"><h2>' + esc(e.name) + '</h2><span class="muted small">' + esc(exLabel(e)) + (p ? ' · ' + esc(p) : '') + (e.custom ? ' · perso' : '') + '</span></div>';
   // déjà fait : les progrès d'abord ; jamais fait : la fiche habituelle et une ligne d'attente ; pas de progrès pour les sauts et les contrôles
   const suivi = e.kind === 'load' || e.kind === 'bw' || e.kind === 'cardio';
   if (suivi && pr.last.length) h += progressPart(e, pr);
   else if (suivi) h += '<p class="muted small">Pas encore fait : tes progrès apparaîtront ici.</p>';
+  // Haltères : le poids noté est celui d'un haltère ; autres variantes du même mouvement (chacune a son propre historique)
+  if (dbMode(e)) h += '<p class="small">Haltères : ' + esc(DB_MODES[dbMode(e)].toLowerCase()) + '. Note toujours le poids d’<b>un</b> haltère' + (dbMode(e) === 'pair' ? ' : 2 haltères de 20 kg, c’est 20 kg.' : '.') + '</p>';
+  const vs = variantsOf(e.id);
+  if (vs.length) h += '<div class="stack" style="gap:6px"><span class="label">Autres variantes (historique à part)</span><div class="chips">' + vs.map(v => '<button type="button" class="chip txt" data-act="ex-fiche" data-v="' + esc(v.id) + '">' + esc(v.name) + '</button>').join('') + '</div></div>';
   h += movementBlock(e);
   if (e.cue) h += '<div class="stack" style="gap:4px"><h3>Consignes</h3><p>' + esc(e.cue) + '</p></div>';
   if (excluded().indexOf(e.id) >= 0) h += '<p class="muted small">Exercice masqué : il n’est plus proposé quand tu ajoutes ou remplaces un exercice.</p>';

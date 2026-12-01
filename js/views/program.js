@@ -1,8 +1,8 @@
 // Écran Entraînement (hors séance en cours) : le programme actif et ses séances, le planning, les exercices ; écran de planification.
 import { addDays, esc, fmtDate, lowFirst, mondayOf, parseIso, today } from '../util.js';
-import { DAY_SHORT, KINDS, MUSCLES, PROGRAMS } from '../library.js';
+import { DAY_SHORT, MUSCLES, PROGRAMS } from '../library.js';
 import { S } from '../store.js';
-import { allEx, allTpl, daySummary, excluded, jumpsOn, mods, nextSession, perWeekOf, plannedDates, plannedSessions, programOf, rotationOf, searchEx, settings, sportInfo, sportOn, startDate, tplDef, tplEst, tplItems, weekInfo, wName } from '../data.js';
+import { allEx, allTpl, daySummary, excluded, exLabel, jumpsOn, mods, nextSession, perWeekOf, plannedDates, plannedSessions, programOf, rotationOf, searchEx, settings, sportInfo, sportOn, startDate, tplDef, tplEst, tplItems, weekInfo, wName } from '../data.js';
 import { introCard } from './intro.js';
 import { swipeRow } from '../swipe.js';
 import { ICONS } from '../icons.js';
@@ -58,7 +58,7 @@ function viewExercises(){
   const h = '<input class="plain" type="search" id="ex-q" data-xq="1" placeholder="Nom, muscle ou « DC »…" aria-label="Rechercher un exercice" value="' + esc(S.exQ || '') + '" autocomplete="off" enterkeyhint="search">';
   return h + '<div class="stack" id="ex-list" style="gap:16px">' + exerciseList() + '</div><button type="button" class="btn big" data-act="new-ex">+ Créer un exercice</button>';
 }
-const exRow = (e, hidden) => (e.custom ? row => swipeRow(row, 'ex-swipe-del', esc(e.id), 'Supprimer ' + esc(e.name), '') : row => row)('<button type="button" class="pick" data-act="ex-fiche" data-v="' + esc(e.id) + '"><span class="stack" style="gap:2px"><span class="n">' + esc(e.name) + '</span><span class="m">' + esc(KINDS[e.kind] || '') + (e.kind === 'load' || e.kind === 'bw' ? ' · ' + e.sets + ' × ' + e.lo + '-' + e.hi : e.kind === 'cardio' ? ' · ' + e.lo + ' min' : '') + (e.custom ? ' · perso' : '') + (hidden ? ' · masqué' : '') + '</span></span><span aria-hidden="true">›</span></button>');
+const exRow = (e, hidden) => (e.custom ? row => swipeRow(row, 'ex-swipe-del', esc(e.id), 'Supprimer ' + esc(e.name), '') : row => row)('<button type="button" class="pick" data-act="ex-fiche" data-v="' + esc(e.id) + '"><span class="stack" style="gap:2px"><span class="n">' + esc(e.name) + '</span><span class="m">' + esc(exLabel(e)) + (e.kind === 'load' || e.kind === 'bw' ? ' · ' + e.sets + ' × ' + e.lo + '-' + e.hi : e.kind === 'cardio' ? ' · ' + e.lo + ' min' : '') + (e.custom ? ' · perso' : '') + (hidden ? ' · masqué' : '') + '</span></span><span aria-hidden="true">›</span></button>');
 // Avec une recherche : résultats du plus proche au moins proche ; sinon, groupes par muscle principal
 export function exerciseList(){
   const hid = excluded(); const list = allEx().filter(e => e.kind !== 'plyo' || jumpsOn());

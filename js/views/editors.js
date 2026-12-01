@@ -1,8 +1,8 @@
 // Éditeurs de séance modèle et d’exercice.
 import { esc, fmtKg, fmtRest, num, REST_CHOICES } from '../util.js';
-import { CATS, KINDS, M, MUSCLES } from '../library.js';
+import { CATS, DB_MODES, EQUIP, KINDS, M, MUSCLES } from '../library.js';
 import { S } from '../store.js';
-import { excluded, exDef, jumpsOn, kneeOn, tplDef, tplEst } from '../data.js';
+import { dbMode, equipOf, excluded, exDef, jumpsOn, kneeOn, tplDef, tplEst } from '../data.js';
 import { painZones } from '../pain.js';
 import { swipeRow } from '../swipe.js';
 import { GRIP } from './program.js';
@@ -70,6 +70,12 @@ function viewExEditor(){
   h += '<div class="stack" style="gap:6px"><span class="label">Type</span><div class="chips">' + Object.keys(KINDS).filter(k => (k !== 'plyo' || jumpsOn() || e.kind === 'plyo') && (k !== 'cardio' || e.kind === 'cardio')).map(k => '<button type="button" class="chip txt' + (e.kind === k ? ' on' : '') + '" data-act="e-kind" data-v="' + k + '" aria-pressed="' + (e.kind === k) + '">' + KINDS[k] + '</button>').join('') + '</div></div>';
   if (isSet) {
     h += '<div class="stack" style="gap:6px"><span class="label">Catégorie (règle la hausse de charge)</span><div class="chips">' + Object.keys(CATS).map(k => '<button type="button" class="chip txt' + (e.cat === k ? ' on' : '') + '" data-act="e-cat" data-v="' + k + '" aria-pressed="' + (e.cat === k) + '">' + CATS[k] + '</button>').join('') + '</div></div>';
+    // Équipement (exercice à la charge) : barre, haltères, machine… ; aux haltères, le poids noté est celui d'un haltère, et on dit comment on les tient
+    if (e.kind === 'load') {
+      const x = Object.assign({ id:D.id }, e); const q = equipOf(x); const m = dbMode(x);
+      h += '<div class="stack" style="gap:6px"><span class="label">Équipement</span><div class="chips" role="group" aria-label="Équipement">' + Object.keys(EQUIP).filter(k => k !== 'pdc').map(k => '<button type="button" class="chip txt' + (q === k ? ' on' : '') + '" data-act="e-eq" data-v="' + k + '" aria-pressed="' + (q === k) + '">' + EQUIP[k] + '</button>').join('') + '</div></div>';
+      if (q === 'halteres') h += '<div class="stack" style="gap:6px"><span class="label">Haltères (tu notes le poids d’un seul haltère)</span><div class="chips" role="group" aria-label="Haltères">' + Object.keys(DB_MODES).map(k => '<button type="button" class="chip txt' + (m === k ? ' on' : '') + '" data-act="e-db" data-v="' + k + '" aria-pressed="' + (m === k) + '">' + DB_MODES[k] + '</button>').join('') + '</div></div>';
+    }
     h += '<div class="stack" style="gap:6px"><span class="label">Muscles principaux</span><div class="chips">' + MUSCLES.map(x => '<button type="button" class="chip txt' + ((e.muscles.p || []).indexOf(x) >= 0 ? ' on' : '') + '" data-act="e-mp" data-v="' + x + '">' + x + '</button>').join('') + '</div></div>';
     h += '<div class="stack" style="gap:6px"><span class="label">Muscles secondaires (comptent 0,5)</span><div class="chips">' + MUSCLES.map(x => '<button type="button" class="chip txt sec' + ((e.muscles.s || []).indexOf(x) >= 0 ? ' on' : '') + '" data-act="e-ms" data-v="' + x + '">' + x + '</button>').join('') + '</div></div>';
   }

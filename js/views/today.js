@@ -3,7 +3,7 @@
 // planification et, si le suivi est activé, l'alimentation du jour.
 import { addDays, capFirst, greeting, esc, fmtDate, fmtDateLong, fmtKg, lowFirst, mondayOf, nbsp, nSeries, num, parseIso, today, withDot } from '../util.js';
 import { S } from '../store.js';
-import { activeWorkout, activities, allTpl, backupDue, exDef, kneeEntries, lastWeighIn, nextWeigh, tplItems, weighDue, bodyweight, countSets, jumpsOn, kneeAlert, lastSessionGap, nextSession, tplLower, planDay, plannedDates, plannedSessions, settings, sportInfo, testForBlock, tplDef, weekGoal, weekInfo, weekProgress, wName, workouts } from '../data.js';
+import { activeWorkout, activities, expOf, allTpl, backupDue, exDef, kneeEntries, lastWeighIn, nextWeigh, tplItems, weighDue, bodyweight, countSets, jumpsOn, kneeAlert, lastSessionGap, nextSession, tplLower, planDay, plannedDates, plannedSessions, settings, sportInfo, testForBlock, tplDef, weekGoal, weekInfo, weekProgress, wName, workouts } from '../data.js';
 import { fatigueCheck, recentRecord } from '../engine.js';
 import { FLAG_LABEL, PAIN_LIMIT, painAdvice, painZones, ZONES } from '../pain.js';
 import { useShare } from '../backup.js';
@@ -83,6 +83,9 @@ function emileCards(d, wk, goal){
     if (fat) q.push({ rank:2, html: emile('<p>' + esc(hey('Ta force baisse sur ' + fat.drops.length + ' exercices sur ' + fat.compared + ' cette semaine : ' + fat.drops.join(', ') + '.')) + (fat.avgSleep != null && fat.avgSleep < 7 ? ' Ton sommeil moyen ces derniers jours est de ' + fmtKg(Math.round(fat.avgSleep * 10) / 10) + ' h.' : '') + ' Avancer la semaine de décharge peut t’aider à récupérer.</p><div class="row"><button type="button" class="btn primary" data-act="fatigue-deload">Avancer la décharge</button><button type="button" class="btn" data-act="fatigue-ignore">Ignorer cette semaine</button></div>', { title:'Fatigue probable', tone:'warn', close:'fatigue-ignore' }) });
     if (kneeAlert()) q.push({ rank:2, html: emile('<p>Genou au-dessus de 3/10 ces 10 derniers jours : pas de sauts, charges maintenues sur les exercices qui sollicitent le genou. Si ça ne redescend pas, consulte un kiné ou un médecin du sport.</p>', { title:'Genou', tone:'bad', key:'knee:' + kneeEntries().filter(k => k.v > 3).map(k => k.date).sort().pop() }) });
     painZones().filter(z => z !== 'knee').forEach(z => { const a = painAdvice(z, heldNames(z)); if (a) q.push({ rank:2, html: emile(a.lines.map(l => '<p>' + esc(nbsp(l)) + '</p>').join(''), { title:a.title, tone:a.tone, key:a.key }) }); });
+    // Débutant déclaré avec 36 séances terminées (environ 3 mois à 3 séances par semaine, règle de l'appli) : Émile propose de passer intermédiaire
+    const nDone = workouts().filter(w => w.status === 'terminée').length;
+    if (expOf() === 'debut' && nDone >= 36) q.push({ rank:4, html: emile('<p>' + esc(nbsp(hey('Tu as déjà ' + nDone + ' séances : tu as sans doute passé le cap débutant. Si les mouvements te sont familiers, passe en intermédiaire : mes conseils seront plus courts.'))) + '</p><button type="button" class="btn" data-act="set-exp" data-v="inter">Passer en intermédiaire</button>', { title:'Ton expérience', key:'exp-up' }) });
     if (weighDue(d)) q.push({ rank:4, html: emile('<p>' + esc(nbsp(hey(withDot('Ta dernière pesée date du ' + fmtDate(lastWeighIn().date)) + ' Une pesée toutes les 2 semaines suffit pour suivre ton poids. Pèse-toi ce matin, avant de manger, et si possible le même jour de la semaine que d’habitude.'))) + '</p><button type="button" class="btn" data-act="weigh-now">Noter mon poids</button>', { title:'Pesée', key:'weigh:' + mondayOf(d) }) });
     if (backupDue()) {
       const le = settings().lastExport;

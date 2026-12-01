@@ -350,6 +350,54 @@ input.n{font-family:var(--f-display);font-size:20px;font-weight:800;font-stretch
 .clock.warn{color:var(--warn)} .clock.bad{color:var(--bad)}
 .group{border:1px solid var(--line);border-radius:calc(var(--r) + 4px);padding:8px;display:flex;flex-direction:column;gap:8px}
 .group > .gh{color:var(--accent-ink);font-size:15px;font-weight:600;padding:0 4px}
+/* Séance, un exercice à la fois (version 3.40) : flèches, « Exercice 2 sur 6 » et un point par exercice (le milieu ouvre toute la séance) */
+.sess-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:var(--s-2)}
+.sn-arrow{width:44px;height:44px;border-radius:50%;border:none;background:var(--surface-2);color:var(--ink);font-size:28px;line-height:1;display:grid;place-items:center;padding:0 0 3px;transition:transform .14s}
+.sn-arrow:active:not(:disabled){transform:scale(var(--press-sm))}
+.sn-arrow:disabled{opacity:var(--dim)}
+.sn-mid{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:44px;min-width:0;border:none;background:none;color:inherit;font:inherit;padding:2px 0}
+.sn-pos{font-weight:700;font-size:15px}
+.sn-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:100%}
+.sn-dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width var(--dur-state) var(--ease)}
+.sn-dots i.ok{background:var(--muted)}
+.sn-dots i.on{width:18px;background:var(--grad-fire)}
+.sn-all{font-size:13px;font-weight:600;color:var(--accent-ink)}
+/* L'exercice affiché suit le doigt pendant un balayage horizontal ; le défilement vertical reste au navigateur */
+.sess-stage{touch-action:pan-y;transition:transform .22s var(--ease)}
+.sess-next{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.sess-next .stack{gap:0;min-width:0}
+.sess-next .m{font-size:var(--t-small);font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.sess-next > span[aria-hidden]{font-size:26px;line-height:1}
+.tot{margin-top:-4px;text-align:center}
+.cue-b{color:var(--muted)}
+.end-vol{text-align:center}
+/* Superset en tours : lettre de chaque exercice, série à faire sous celui dont c'est le tour, tableau des tours en bas */
+.ss-h{display:flex;flex-direction:column;gap:2px}
+.ss-h .ss-round{font-size:24px}
+.ss-ex{display:flex;flex-direction:column;gap:var(--s-2);padding-top:var(--s-3);border-top:1px solid var(--line)}
+.ss-exh{display:flex;align-items:flex-start;gap:10px}
+.ss-exh .ex-h{min-width:0;gap:2px}
+.ss-l{flex:none;width:30px;height:30px;margin-top:1px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--muted);font-weight:800;font-size:15px}
+.ss-ex.cur .ss-l{background:var(--grad-fire);color:var(--on-accent)}
+.ss-ex.complete .exname{color:var(--muted)}
+.ss-tg{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ss-rounds{display:flex;flex-direction:column;gap:0;padding-top:var(--s-3);border-top:1px solid var(--line)}
+.ss-rnd{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0}
+.ss-rn{color:var(--muted);font-weight:700}
+.ss-rnd.now .ss-rn{color:var(--accent-ink)}
+.ss-cells{display:flex;flex-wrap:wrap;gap:6px}
+.ss-cell{min-height:36px;display:inline-flex;align-items:center;gap:4px;padding:0 12px;border:none;border-radius:var(--r-pill);background:var(--surface-2);color:var(--muted);font-size:14px}
+button.ss-cell.done{color:var(--ink)}
+.ss-rnd.now .ss-cell:not(.done){box-shadow:inset 0 0 0 1px var(--accent-ink);color:var(--ink)}
+.ss-card > .link{align-self:flex-start}
+/* Toute la séance (fenêtre) : une ligne par exercice ou superset, avec poignée ; l'exercice affiché est encadré */
+.sg-row{grid-template-columns:44px minmax(0,1fr)}
+.sg-row.on{box-shadow:inset 0 0 0 2px var(--accent-ink)}
+.sg-go{display:flex;align-items:center;gap:12px;min-height:60px;min-width:0;padding:6px 10px 6px 0;border:none;background:none;color:inherit;font:inherit;text-align:left}
+.sg-t{gap:1px;min-width:0}
+.sg-t .n{font-weight:700;overflow-wrap:anywhere}
+.sg-t .m{font-size:var(--t-small);color:var(--muted)}
+.sg-row.complete .sg-t .n{color:var(--muted)}
 /* Éditeur de séance : lier un exercice au suivant (superset), en bas de sa case */
 .item .ss-link{align-self:flex-start;min-height:44px;text-align:left}
 .ex .exname{font-family:var(--f-display);font-size:20px;font-weight:800;font-stretch:100%;line-height:1.15}
@@ -844,6 +892,24 @@ button.plus svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-widt
 .scan{position:relative;border-radius:var(--r);overflow:hidden;background:#000;aspect-ratio:4/3}
 .scan video{width:100%;height:100%;object-fit:cover;display:block}
 .scan .aim{position:absolute;left:10%;right:10%;top:30%;bottom:30%;border:3px solid var(--accent);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+/* Émile mange l'aliment ajouté (version 3.40) : l'aliment vole vers lui, il mâche deux fois, saute de contentement et s'en va ; 1,5 s,
+   transform et opacity seulement, aucun toucher reçu ; jamais lancé avec « Réduire les animations » (actions.js) */
+.munch{position:fixed;right:12px;bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom,0px) + 150px);z-index:39;width:96px;height:84px;pointer-events:none}
+.munch img{position:absolute;right:8px;bottom:0;width:64px;height:64px;border-radius:50%;opacity:0;animation:munch-e 1.5s var(--ease) forwards}
+.munch-food{position:absolute;left:0;top:0;z-index:1;width:28px;height:28px;display:grid;place-items:center;color:var(--accent);opacity:0;animation:munch-f 1.5s linear forwards}
+.munch-food .ic{width:28px;height:28px;display:grid;place-items:center;background:none;border-radius:0;color:var(--accent)}
+.munch-food .ic svg{width:26px;height:26px;stroke-width:2.2}
+.munch-bits{position:absolute;right:30px;bottom:30px}
+.munch-bits i{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:0;animation:munch-b 1.5s ease-out forwards}
+.munch-bits i:nth-child(2){animation-delay:.08s}
+.munch-bits i:nth-child(3){animation-delay:.16s}
+@keyframes munch-e{0%{opacity:0;transform:translateY(14px) scale(.8)}14%{opacity:1;transform:none}38%{transform:none}46%{transform:scale(1.06,.9)}54%{transform:none}62%{transform:scale(1.06,.9)}70%{transform:none}80%{transform:translateY(-8px)}88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(10px) scale(.9)}}
+@keyframes munch-f{0%{opacity:0;transform:none}12%{opacity:1;transform:none}26%{transform:translate(26px,8px) scale(.85)}40%{opacity:1;transform:translate(42px,44px) scale(.5)}45%,100%{opacity:0;transform:translate(44px,48px) scale(.3)}}
+@keyframes munch-b{0%,46%{opacity:0;transform:none}52%{opacity:1}72%,100%{opacity:0;transform:translate(-14px,-10px)}}
+.munch-bits i:nth-child(2){animation-name:munch-b2}
+.munch-bits i:nth-child(3){animation-name:munch-b3}
+@keyframes munch-b2{0%,46%{opacity:0;transform:none}52%{opacity:1}72%,100%{opacity:0;transform:translate(4px,-16px)}}
+@keyframes munch-b3{0%,46%{opacity:0;transform:none}52%{opacity:1}72%,100%{opacity:0;transform:translate(16px,-8px)}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>

@@ -3,14 +3,16 @@ import { addDays, clamp, daysBetween, e1rm, fmtKg, lowFirst, mondayOf, num, roun
 import { MUSCLES } from './library.js';
 import { S } from './store.js';
 import { holdText, painEntries, painZones, PAIN_LIMIT, soreZones, ZONES } from './pain.js';
-import { bestE1, blockRange, blockStarts, bodyDocs, bodyweight, canon, countSets, exDef, history, itemsOf, jumpsOn, kindOf, kneeAlert, kneeEntries, kneeOn, lastSessionGap, maxKg, musclesOf, perWeekOf, rotationOf, settings, sportInfo, testForBlock, topSets, tplDef, tplItems, validSets, weekInfo, workouts } from './data.js';
+import { bestE1, expOf, blockRange, blockStarts, bodyDocs, bodyweight, canon, countSets, exDef, history, itemsOf, jumpsOn, kindOf, kneeAlert, kneeEntries, kneeOn, lastSessionGap, maxKg, musclesOf, perWeekOf, rotationOf, settings, sportInfo, testForBlock, topSets, tplDef, tplItems, validSets, weekInfo, workouts } from './data.js';
 
 /* ================= Moteur de progression =================
    Sources : règle « 2 pour 2 » de la NSCA et paliers de terrain (la position de l'ACSM de 2026 ne fixe pas de chiffre),
    Plotkin et al. 2022 (progresser en reps ou en charge : résultats proches),
    Robinson et al. 2024 et ACSM 2026 (s'arrêter à 1-2 reps de l'échec suffit), Bell et al. 2023 et Coleman et al. 2024 (décharge). */
 const PCT = { iso:[0.02, 0.05], upper:[0.025, 0.05], lower:[0.05, 0.10] };
-export function targetRIR(e, wk){ if (e.cat === 'iso') return 1; if (wk && wk.bw === 5 && !(e.knee && kneeOn())) return 1; return 2; }
+// Débutant déclaré (version 3.40) : une rep de plus en réserve, pour apprendre le mouvement sans aller près de l'échec. Règle de prudence de
+// l'appli. Les autres niveaux gardent la règle commune : déclarer plus d'expérience ne rapproche jamais de l'échec ni n'accélère les hausses
+export function targetRIR(e, wk){ const b = expOf() === 'debut' ? 1 : 0; if (e.cat === 'iso') return 1 + b; if (wk && wk.bw === 5 && !(e.knee && kneeOn())) return 1 + b; return 2 + b; }
 export function computeTarget(e, wk, excludeId){
   const alert = kneeAlert(); const sore = soreZones(e); const knee = sore.length > 0;
   if (e.kind === 'check') return { type:'check', label:'À faire', text:e.cue || '' };
@@ -32,6 +34,7 @@ export function computeTarget(e, wk, excludeId){
   const rirTxt = r => r >= 4 ? '4+' : String(r);
   if (!base) return { type:'calib', label:'Calibration', sets:nSets, kg:null, reps:fill(lo), rir:tr,
     text: e.kind === 'bw' ? 'Première fois : commence au poids du corps (lest 0), vise ' + lo + '-' + hi + ' reps et note tes reps en réserve.'
+      : expOf() === 'debut' ? 'Première fois : commence léger pour apprendre le mouvement, avec une charge qui te permet ' + lo + '-' + hi + ' reps en gardant 3 reps en réserve.'
       : 'Première fois : choisis une charge qui te permet ' + lo + '-' + hi + ' reps avec 2-3 reps en réserve, et note-les.' };
   const kg = maxKg(base); const top = topSets(base); const last = top[top.length - 1]; const rir = base.rir;
   // Reprise. Après une pause de séances (plus de 14 jours sans séance terminée) : exercice pas fait depuis 15 à 28 jours, même charge ;

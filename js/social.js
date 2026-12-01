@@ -1,14 +1,14 @@
 // Social : ce qu'une séance partagée peut montrer (sans affichage). Rien n'est envoyé à un serveur : la carte part par le menu de partage
 // du téléphone, seulement quand la personne le demande. Amis, fil d'actualité et classements demandent un serveur, pas encore choisi.
 import { fmtDateLong, fmtInt, num } from './util.js';
-import { itemsOf, validSets, wName } from './data.js';
+import { itemsOf, setVolume, validSets, wName } from './data.js';
 
 // Volume soulevé : somme charge × reps des séries validées des exercices à la charge. Le poids du corps n'est pas compté (il n'est pas
 // noté par série) : null si la séance n'a aucune série à la charge. C'est une quantité de travail, pas une note de la séance.
-// shortcut: un exercice unilatéral compte ses reps une fois (par côté), à revoir si le volume sert un jour à comparer des personnes
+// Version 3.40 : poids d'un haltère × 2 quand deux haltères sont tenus ensemble, et les deux côtés pour un exercice unilatéral ou alterné (setVolume)
 export function sessionVolume(w){
   let v = 0, n = 0;
-  itemsOf(w).forEach(it => { if (it.kind === 'load') validSets(((w.ex || {})[it.ex] || {}).sets).forEach(s => { if (num(s.kg) > 0) { v += num(s.kg) * num(s.reps); n++; } }); });
+  itemsOf(w).forEach(it => { if (it.kind === 'load') validSets(((w.ex || {})[it.ex] || {}).sets).forEach(s => { if (num(s.kg) > 0) { v += setVolume(it, s.kg, s.reps); n++; } }); });
   return n ? Math.round(v) : null;
 }
 // Statistiques qu'on peut choisir de montrer : [clé, valeur, unité, libellé], seulement celles que la séance a vraiment

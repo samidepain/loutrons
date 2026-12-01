@@ -4,7 +4,7 @@ import { S } from './store.js';
 import { activeWorkout, needsSetup, needToday, settings } from './data.js';
 import { ensureTick } from './timers.js';
 import { viewToday } from './views/today.js';
-import { viewEnd, viewSession } from './views/session.js';
+import { viewEnd, viewSession, viewSessList } from './views/session.js';
 import { viewPicker } from './views/picker.js';
 import { viewBilan, viewProgressPage, viewStat } from './views/progress.js';
 import { viewPlan, viewProgram } from './views/program.js';
@@ -67,7 +67,7 @@ function paint(){
   const sc = screenOf(); document.body.classList.toggle('brandless', !(sc.key === 'today' || (S.setup && S.setup.mode === 'welcome'))); document.body.classList.toggle('in-sheet', !!sc.sheet);
   $('.tabs').hidden = !!(S.setup && S.setup.mode === 'welcome');
   const v = S.view; const aw = activeWorkout();
-  $('#app').innerHTML = S.setup ? viewSetup() : S.share ? viewShare() : S.picker ? viewPicker() : S.draft ? viewDraft() : S.avatar ? viewAvatar() : S.move ? viewMovement() : S.bilan ? viewBilan(S.bilan) : S.summary && S.summary.screen ? viewEnd() : S.act ? viewActivity() : S.plan ? viewPlan()
+  $('#app').innerHTML = S.setup ? viewSetup() : S.share ? viewShare() : S.picker ? viewPicker() : S.draft ? viewDraft() : S.avatar ? viewAvatar() : S.move ? viewMovement() : S.sessList ? viewSessList() : S.bilan ? viewBilan(S.bilan) : S.summary && S.summary.screen ? viewEnd() : S.act ? viewActivity() : S.plan ? viewPlan()
     : v === 'training' ? (aw ? viewSession() : S.fiche ? viewFiche() : viewProgram()) : v === 'progress' ? (S.fiche ? viewFiche() : S.stat ? viewStat() : viewProgressPage())
     : v === 'food' && nutritionOf().on ? viewFood()
     : v === 'social' ? viewSocial()

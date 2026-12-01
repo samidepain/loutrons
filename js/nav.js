@@ -4,7 +4,7 @@
 // L'ancien écran est déplacé dans un calque fixe le temps de l'animation : le nouveau est affiché tout de suite,
 // les actions peuvent donc le lire ou le faire défiler juste après render().
 import { S } from './store.js';
-import { activeWorkout } from './data.js';
+import { activeWorkout, sessionFocus, sessionGroups } from './data.js';
 
 const PTABS = ['seances', 'planning', 'exercices'], PRTABS = ['stats', 'history'];
 const FOOD_LEVEL = { search:0, scan:1, notfound:2, portion:2, create:2, recipe:2, 'save-meal':0, meal:1 };
@@ -17,6 +17,7 @@ export function screenOf(){
   if (S.draft) return { key:'draft-' + S.draft.kind + '-' + (S.draft.id || 'new'), level:0, sheet:'draft' };
   if (S.avatar) return { key:'avatar', level:0, sheet:'avatar' };
   if (S.move) return { key:'move-' + S.move, level:0, sheet:'move' };
+  if (S.sessList) return { key:'sess-list', level:0, sheet:'sess-list' };
   if (S.act) return { key:'act', level:0, sheet:'act' };
   if (S.bilan) return { key:'bilan-' + S.bilan, level:1, from:S.view };
   if (S.summary && S.summary.screen) return { key:'end', level:0, sheet:'end' };
@@ -24,7 +25,9 @@ export function screenOf(){
   if (S.plan) return { key:'plan', level:1, from:S.view };
   const v = S.view;
   if (v === 'training') {
-    if (S.loaded && activeWorkout()) return { key:'session', level:0, tab:v };
+    // Séance : un écran par exercice (ou superset) ; passer à l'un ou l'autre glisse comme entre des sous-onglets
+    const w = S.loaded && activeWorkout();
+    if (w) { const g = sessionGroups(w); const f = sessionFocus(w, { open:S.sessOpen, ask:S.rirAsk }); const gi = g.findIndex(x => x.some(it => f.open.indexOf(it.ex) >= 0)); return { key:'session-' + gi, level:0, tab:v, sub: gi < 0 ? g.length : gi }; }
     if (S.fiche) return { key:'fiche-' + S.fiche, level:1, from:v };
     return { key:'prog-' + S.progTab, level:0, tab:v, sub:PTABS.indexOf(S.progTab) };
   }
@@ -116,7 +119,7 @@ function track(old, fresh, anims){
 function finish(){ if (running) { const r = running; r.anims.forEach(a => a.cancel()); r.done(); } }
 // Sous-onglets et jours : le contenu sous les onglets glisse légèrement, les onglets restent en place
 function shift(kind, from, to){
-  const app = document.getElementById('app'); const bar = app.querySelector('.subnav, .seg, .daynav');
+  const app = document.getElementById('app'); const bar = app.querySelector('.subnav, .seg, .daynav, .sess-nav');
   // le trait des sous-onglets part de l'ancien libellé
   const ind = bar && bar.querySelector('.st-ind'); if (ind && from >= 0 && to >= 0) ind.animate([{ transform:'translateX(' + from * 100 + '%)' }, { transform:'translateX(' + to * 100 + '%)' }], { duration:320, easing:EASE });
   let el = bar ? bar.nextElementSibling : app.firstElementChild; const d = kind === 'next' ? 28 : -28;

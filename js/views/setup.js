@@ -3,13 +3,13 @@ import { esc, today } from '../util.js';
 import { DAY_ORDER, DAY_SHORT, PROGRAMS } from '../library.js';
 import { S } from '../store.js';
 import { progId, programOf, savedPrograms, savedTplCount, settings } from '../data.js';
-import { sexChips } from './profile.js';
+import { expChoice, sexChips } from './profile.js';
 import { goalForm, setupData } from './goal.js';
 import { planFor } from '../nutrition.js';
 import { emile } from '../emile.js';
 import { programCard } from './program.js';
 
-export function newSetup(mode){ return { mode, step:1, name: settings().name || '', sex:null, birth:'', height:'', weight:'', prog:null, progName:'', days:[], perWeek:null, restart:true,
+export function newSetup(mode){ return { mode, step:1, name: settings().name || '', sex:null, birth:'', height:'', weight:'', prog:null, progName:'', days:[], perWeek:null, restart:true, exp:null,
   n:{ on:false, activity:null, goal:'keep', target:'', by:'' }, ask:[] }; }
 export function viewSetup(){
   const U = S.setup; const first = U.mode === 'welcome';
@@ -29,6 +29,8 @@ export function viewSetup(){
   // Écran 2 de l'accueil, ou changement de programme
   if (first) {
     h += '<div class="row between"><button type="button" class="link" data-act="setup-back" data-back>‹ Retour</button><span class="label">Étape 2 sur 3</span></div><h1>Ton entraînement</h1>';
+    // Expérience (facultative) : les conseils s'y adaptent ; elle ne fait jamais monter les charges plus vite
+    h += '<section class="card"><h3>Ton expérience en musculation</h3><p class="muted small">Choisis ce qui te ressemble le plus. Tu pourras la changer dans ton profil.</p>' + expChoice(U.exp, 'setup-exp') + '</section>';
   } else {
     h += '<div class="row between"><h1>Ton programme</h1><button type="button" class="link" data-act="setup-cancel">Fermer</button></div>' + programCard();
   }

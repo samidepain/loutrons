@@ -1,5 +1,5 @@
 // Minuteur de repos, bip de fin, écran gardé allumé pendant la séance.
-import { $, pad } from './util.js';
+import { $, clock, clockCls, pad } from './util.js';
 import { S } from './store.js';
 import { activeWorkout } from './data.js';
 
@@ -18,10 +18,10 @@ function onTick(){
   updateRest();
   const el = $('#elapsed'); const w = activeWorkout();
   if (el && w) {
-    const secs = Math.floor((Date.now() - w.startedAt) / 1000); const m = Math.floor(secs / 60);
-    el.textContent = m + ':' + pad(secs % 60);
-    el.className = 'clock' + (m >= 90 ? ' bad' : m >= 75 ? ' warn' : '');
-    const cw = $('#cutwarn'); if (cw) cw.hidden = m < 75;
+    const ms = Date.now() - w.startedAt; const t = clock(ms);
+    if (el.textContent !== t) el.textContent = t;
+    el.className = clockCls(ms);
+    const cw = $('#cutwarn'); if (cw) cw.hidden = ms < 75 * 60000;
   }
   if (!S.restEnd && !S.restDoneAt && !(w && S.view === 'training')) { clearInterval(tick); tick = null; }
 }

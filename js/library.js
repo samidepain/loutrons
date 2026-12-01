@@ -6,7 +6,7 @@ export const KINDS = { load:'Charge', bw:'Poids du corps + lest', plyo:'Pliomét
 export const CATS = { lower:'Polyarticulaire bas du corps', upper:'Polyarticulaire haut du corps', iso:'Isolation (petit muscle)' };
 export const M = (p, s) => ({ p: p || [], s: s || [] });
 export const BASE_EX = {
-  ua_bench:{name:'Développé couché haltères ou machine', kind:'load', cat:'upper', step:2, sets:3, lo:6, hi:8, rest:150, muscles:M(['Pectoraux'],['Triceps','Épaules']), cue:'Omoplates serrées, descente contrôlée. Avec des haltères, note le poids d’un haltère.', aka:['développé couché','dc','bench','chest press'], photo:'Dumbbell_Bench_Press'},
+  ua_bench:{name:'Développé couché haltères', kind:'load', cat:'upper', step:2, sets:3, lo:6, hi:8, rest:150, muscles:M(['Pectoraux'],['Triceps','Épaules']), cue:'Omoplates serrées, descente contrôlée. Note le poids d’un haltère.', aka:['développé couché','dc','bench','dumbbell bench press'], photo:'Dumbbell_Bench_Press'},
   ua_pull:{name:'Tractions pronation', kind:'bw', cat:'upper', step:1.25, sets:4, lo:5, hi:7, rest:150, muscles:M(['Dos'],['Biceps']), cue:'Arrête-toi 1-2 reps avant l’échec. Le poids noté est le lest (0 = poids du corps).', aka:['pull up','traction'], photo:'Pullups'},
   ua_lat:{name:'Élévations latérales', kind:'load', cat:'iso', step:1, sets:3, lo:12, hi:15, rest:90, muscles:M(['Épaules']), cue:'Monte jusqu’à l’horizontale, sans élan. Note le poids d’un haltère.', aka:['lateral raise','élévations'], photo:'Side_Lateral_Raise'},
   ua_rear:{name:'Reverse fly (arrière d’épaule)', kind:'load', cat:'iso', step:1, sets:3, lo:12, hi:15, rest:90, muscles:M(['Épaules'],['Trapèzes']), cue:'Bras presque tendus, tire vers l’arrière sans hausser les épaules.', aka:['oiseau','rear delt'], photo:'Reverse_Flyes'},
@@ -182,6 +182,26 @@ export const BASE_EX = {
   ex_rope:{name:'Corde à sauter (cardio)', kind:'cardio', cat:'cardio', sets:1, lo:10, hi:10, rest:0, unit:'min', levels:[['easy','Lent','moins de 100 sauts par minute',8.3],['mod','Modéré','100 à 120 sauts par minute',11.8],['fast','Rapide','120 à 160 sauts par minute',12.3]], muscles:M(['Mollets'],['Quadriceps','Épaules']), cue:'Petits sauts sur l’avant du pied, poignets qui font tourner la corde.', aka:['jump rope','corde'], photo:'Rope_Jumping'},
 };
 export const ALIAS = { ub_lat:'ua_lat', lb_warm:'la_warm' };
+// Équipement (version 3.40) : déduit du nom de l'exercice (equipOf() dans data.js), sauf ici ou dans un exercice modifié (champ `eq`)
+export const EQUIP = { barre:'Barre', halteres:'Haltères', machine:'Machine', poulie:'Poulie', smith:'Smith machine', kettlebell:'Kettlebell', pdc:'Poids du corps', autre:'Autre' };
+export const EQ = { ua_lat:'halteres', ua_rear:'halteres', ua_curl:'halteres', ub_ham:'halteres', ex_frontraise:'halteres', ex_arnold:'halteres', lib_goblet:'halteres', lib_bulgarian:'halteres',
+  ex_walklunge:'halteres', ex_spider:'halteres', ex_singlerdl:'halteres', ex_singlecalf:'halteres', la_calf:'machine', lib_facepull:'poulie', lib_pallof:'poulie', ub_row:'autre', ex_closepulldown:'poulie', ex_tbar:'barre', ex_concentration:'halteres', ex_kickback:'halteres' };
+// Haltères (version 3.40) : le poids noté est toujours celui d'UN haltère. pair : deux haltères en même temps (charge totale × 2) ;
+// one : un seul haltère (goblet, pull-over, ou un bras à la fois) ; alt : deux haltères en alterné, reps par bras. Par défaut : pair.
+export const DB_MODES = { pair:'Deux en même temps', one:'Un seul haltère', alt:'En alterné, reps par bras' };
+export const DB = { lib_goblet:'one', ex_pullover:'one', ex_dbohext:'one', ex_dbrow:'one', ex_concentration:'one', ex_kickback:'one', ex_singlerdl:'one', ex_singlecalf:'one' };
+// Variantes d'un même mouvement avec un autre équipement : chacune garde son historique, la fiche et « Remplacer » les proposent
+export const FAMILIES = [
+  ['lib_bench','ua_bench','ex_chestpress','ex_smithbench'], ['ex_inclbar','ub_incl'], ['ex_ohpbar','lib_ohp','ex_ohpmachine','ex_arnold'],
+  ['ex_dbfly','ex_inclfly','ex_cablecross','ex_lowcablefly','ub_fly'], ['lib_squat','ex_frontsquat','ex_smithsquat','ex_dbsquat','lib_goblet','ex_boxsquat'],
+  ['lib_deadlift','ex_trapbar','ex_sumo'], ['la_rdl','ex_dbrdl','ex_stiffdl'], ['lib_rowbar','ex_dbrow','ex_tbar','ex_machinerow','lib_cablerow','ub_row'],
+  ['lib_pulldown','ex_closepulldown','ua_pull'], ['lib_curlbar','ex_ezcurl','ex_dbcurl','ex_cablecurl','ex_machinecurl','ex_preacher'], ['ub_ham','ex_ropehammer'],
+  ['lib_ohext','ex_dbohext'], ['ub_rope','ex_pushdownbar'], ['ua_lat','ex_cablelat'], ['ua_rear','ex_reversemachine','ex_cablerearfly'], ['ex_shrugbar','ex_shrugdb'],
+  ['ex_lunge','ex_walklunge','lib_revlunge','ex_splitsquat','lib_bulgarian'], ['la_calf','ex_smithcalf','ex_singlecalf']
+];
+// Expérience en musculation (version 3.40), réglage facultatif `settings.exp` : il adapte les explications et la prudence, jamais les hausses de charge
+export const EXP = { debut:['Débutant','Moins de 6 mois de pratique régulière, ou une reprise après une longue pause.'], inter:['Intermédiaire','6 mois à 2 ans de pratique : tu connais les mouvements de base.'],
+  conf:['Confirmé','2 à 5 ans de pratique : tu règles seul tes charges et ta technique.'], expert:['Expert','Plus de 5 ans de pratique structurée : tes progrès sont plus lents et plus fins.'] };
 // Séances modèles des programmes de départ. focusNoJump / cutNoJump : textes utilisés quand le module détente est désactivé (les sauts sont alors retirés).
 export const BASE_TPL = {
   UA:{name:'Upper A', focus:'Poussée lourde et tractions', cut:'les abdos, puis 1 série d’élévations et de reverse fly',
