@@ -1,7 +1,7 @@
 // Dépense des séances et des activités (Compendium 2024, dépense nette MET − 1), course (1 kcal/kg/km), eau, besoins du jour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activityKcal, computeSessionKcal, dayEnergy, sessionMin, sportOf, waterAuto, waterChosen, waterGoal, waterOf } from '../js/energy.js';
+import { activityKcal, computeSessionKcal, dayEnergy, EFFORT, effortOf, sessionMin, sportOf, waterAuto, waterChosen, waterGoal, waterOf } from '../js/energy.js';
 import { planFor, withExtra } from '../js/nutrition.js';
 import { donnees, docs, jour, reglages, seance } from './aide.js';
 
@@ -15,6 +15,15 @@ test('séance de muscu : durée réelle × effort, dépense nette ; séance oubl
   assert.equal(sessionMin({ est: 55, duration: 300 }), 55);                  // terminée bien plus tard : oubliée
   assert.equal(sessionMin({ est: 55, duration: 100 }), 100);
   assert.equal(computeSessionKcal(w, null), null);                           // poids inconnu
+});
+
+test('effort « Facile » : enregistré tel quel, même dépense que Classique ; une séance sans effort ou d’une ancienne version reste Classique', () => {
+  const w = { est: 60, duration: 60 };
+  assert.deepEqual(Object.keys(EFFORT), ['easy', 'classic', 'heavy', 'intense']);
+  assert.equal(effortOf(Object.assign({}, w, { effort: 'easy' })), 'easy');
+  assert.equal(computeSessionKcal(Object.assign({}, w, { effort: 'easy' }), 80), 200);
+  assert.equal(effortOf(w), 'classic');
+  assert.equal(effortOf(Object.assign({}, w, { effort: 'inconnu' })), 'classic');
 });
 
 test('activités : course au kilomètre, niveaux du Compendium, sports, calories saisies', () => {

@@ -8,7 +8,7 @@ import { dayPlan, nutritionOf } from './goal.js';
 import { ownRecipe, recipeFoods } from '../recipes.js';
 import { ring } from '../ring.js';
 import { gramsOf, measuresFor } from '../measures.js';
-import { ic, MEAL_ICON } from '../icons.js';
+import { ic, ICONS, MEAL_ICON } from '../icons.js';
 import { introCard } from './intro.js';
 import { swipeRow } from '../swipe.js';
 
@@ -23,7 +23,7 @@ const kcalOf = items => fmtInt(totals(items.map(freshFood)).kcal) + ' kcal';
 // Calories d'aliments déjà notés : leurs valeurs enregistrées, comme le journal
 const kcalIn = items => fmtInt(totals(items).kcal) + ' kcal';
 const names = items => items.slice(0, 3).map(i => i.name).join(', ') + (items.length > 3 ? '…' : '');
-const plusBtn = (act, attrs, label) => '<button type="button" class="plus" data-act="' + act + '"' + attrs + ' aria-label="' + esc(label) + '">+</button>';
+const plusBtn = (act, attrs, label) => '<button type="button" class="plus" data-act="' + act + '"' + attrs + ' aria-label="' + esc(label) + '">' + ICONS.plus + '</button>';
 // fromRecent : aliment de la liste « Récents » (dernière quantité tous repas confondus), sinon un habituel de ce repas
 export function quickFood(food, meal, fromRecent){
   const f = freshFood(food); const at = ' data-v="' + esc(f.key) + '" data-m="' + meal + '"' + (fromRecent ? ' data-l="rec"' : '');
@@ -143,7 +143,7 @@ export function viewFood(){
   MEALS.forEach(([m, label]) => {
     const its = doc.items.filter(i => i.meal === m); const mt = totals(its); const kc = mt.kcal;
     // En-tête du repas, touchable en entier (nom, kcal, « + ») : il ouvre l'ajout d'aliments à ce repas, déjà choisi
-    h += '<section class="card meal" data-meal="' + m + '"><h3 class="meal-hd"><button type="button" class="meal-h" data-act="fd-add" data-v="' + m + '">' + ic(MEAL_ICON[m]) + '<span class="stack meal-t"><span>' + label + '</span>' + (its.length ? '<span class="muted small num">' + esc(nbsp(fmtInt(kc) + ' kcal · P ' + q1(mt.p) + ' · G ' + q1(mt.c) + ' · L ' + q1(mt.f) + ' g')) + '</span>' : '') + '</span><span class="sr">, ajouter des aliments</span><span class="plus" aria-hidden="true">+</span></button></h3>';
+    h += '<section class="card list meal" data-meal="' + m + '"><h3 class="meal-hd"><button type="button" class="meal-h" data-act="fd-add" data-v="' + m + '">' + ic(MEAL_ICON[m]) + '<span class="stack meal-t"><span>' + label + '</span>' + (its.length ? '<span class="muted small num">' + esc(nbsp(fmtInt(kc) + ' kcal · P ' + q1(mt.p) + ' · G ' + q1(mt.c) + ' · L ' + q1(mt.f) + ' g')) + '</span>' : '') + '</span><span class="sr">, ajouter des aliments</span><span class="plus" aria-hidden="true">' + ICONS.plus + '</span></button></h3>';
     h += its.map(i => entryRow(i, day)).join('');
     // Repas vide : « Comme hier » (repas passé des 7 derniers jours) et le premier habituel ; repas noté : « Enregistrer ce repas » dès 2 aliments
     if (!its.length) {

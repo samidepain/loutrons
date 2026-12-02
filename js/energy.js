@@ -8,6 +8,9 @@ import { bodyweight, daySummary, exDef, itemsOf, settings, sportInfo, sportOn, w
 // Valeurs MET du Compendium of Physical Activities 2024 (Herrmann et al.) ; 1 MET ≈ 1 kcal par kg et par heure, au repos.
 // La dépense comptée est nette (MET − 1) : le repos est déjà dans les besoins du jour.
 export const EFFORT = {
+  // « Facile » (version 3.43) : la personne juge n'avoir pas assez forcé. Le Compendium n'a pas de valeur plus basse que 02054
+  // (« effort léger ou modéré »), donc même dépense que Classique ; la réponse reste enregistrée pour les statistiques et les conseils
+  easy:    { met:3.5, label:'Facile', desc:'je n’ai pas fourni assez d’efforts' },        // code 02054
   classic: { met:3.5, label:'Classique', desc:'8 à 15 reps, charges variées' },          // code 02054
   heavy:   { met:5.0, label:'Lourde', desc:'squat, soulevé de terre, séries lourdes' },   // 02052
   intense: { met:6.0, label:'Très intense', desc:'effort vigoureux du début à la fin' }   // 02050

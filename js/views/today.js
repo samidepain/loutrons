@@ -17,12 +17,17 @@ import { EFFORT, effortOf, sessionKcal, sessionMin, sportPlanned } from '../ener
 import { introCard } from './intro.js';
 import { foodTodayCard } from './food.js';
 import { expChoice } from './profile.js';
+import { ICONS } from '../icons.js';
 
 // Choix de l'effort d'une séance terminée (il règle sa dépense) ; aussi sur l'écran de fin de séance
-export function effortChoice(sw){
+// Effort de la séance : puces dans la carte « Séance faite », lignes avec leur description dans le bilan de fin de séance (rows)
+export function effortChoice(sw, rows){
   const ef = effortOf(sw); const kc = sessionKcal(sw, bodyweight());
-  return '<div class="stack" style="gap:6px"><span class="label">Effort de la séance</span><div class="chips" role="group">' + Object.keys(EFFORT).map(k => '<button type="button" class="chip txt' + (ef === k ? ' on' : '') + '" data-act="effort" data-v="' + k + '" data-w="' + esc(sw.id) + '" aria-pressed="' + (ef === k) + '">' + EFFORT[k].label + '</button>').join('') + '</div>'
-    + '<p class="small muted">' + esc(EFFORT[ef].desc) + '. ' + (kc == null ? 'Indique ton poids pour estimer les calories.' : 'Environ ' + Math.round(kc / 10) * 10 + ' kcal dépensées en ' + sessionMin(sw) + ' min.') + '</p></div>';
+  const kcTxt = kc == null ? 'Indique ton poids pour estimer les calories.' : 'Environ ' + Math.round(kc / 10) * 10 + ' kcal dépensées en ' + sessionMin(sw) + ' min.';
+  const at = k => ' data-act="effort" data-v="' + k + '" data-w="' + esc(sw.id) + '" aria-pressed="' + (ef === k) + '"';
+  if (rows) return '<div class="eff-rows" role="group" aria-label="Effort de la séance">' + Object.keys(EFFORT).map(k => '<button type="button" class="pick eff' + (ef === k ? ' on' : '') + '"' + at(k) + '><span class="prof-id"><span class="n">' + EFFORT[k].label + '</span><span class="m">' + esc(capFirst(EFFORT[k].desc)) + '</span></span><span class="eff-ok" aria-hidden="true">' + (ef === k ? ICONS.check : '') + '</span></button>').join('') + '</div><p class="small muted">' + kcTxt + '</p>';
+  return '<div class="stack" style="gap:6px"><span class="label">Effort de la séance</span><div class="chips" role="group">' + Object.keys(EFFORT).map(k => '<button type="button" class="chip txt' + (ef === k ? ' on' : '') + '"' + at(k) + '>' + EFFORT[k].label + '</button>').join('') + '</div>'
+    + '<p class="small muted">' + esc(capFirst(EFFORT[ef].desc)) + '. ' + kcTxt + '</p></div>';
 }
 
 // Séance du jour : en cours, faite, prévue, ou jour de repos ou de sport

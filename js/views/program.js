@@ -64,7 +64,7 @@ export function exerciseList(){
   const hid = excluded(); const list = allEx().filter(e => e.kind !== 'plyo' || jumpsOn());
   if (String(S.exQ || '').trim()) {
     const r = searchEx(list, S.exQ);
-    return r.length ? '<section class="card"><h3>' + r.length + ' résultat' + (r.length > 1 ? 's' : '') + '</h3>' + r.map(e => exRow(e, hid.indexOf(e.id) >= 0)).join('') + '</section>'
+    return r.length ? '<section class="card list"><h3>' + r.length + ' résultat' + (r.length > 1 ? 's' : '') + '</h3>' + r.map(e => exRow(e, hid.indexOf(e.id) >= 0)).join('') + '</section>'
       : '<p class="empty">Aucun exercice trouvé. Tu peux le créer en bas de la liste.</p>';
   }
   const groups = {};
@@ -72,8 +72,8 @@ export function exerciseList(){
   return [...MUSCLES, 'Cardio', 'Pliométrie', 'Autres', 'Masqués'].filter(g => groups[g]).map(g =>
     g === 'Masqués'
       // exercices masqués, tout en bas : on peut les réafficher d'ici (anciennement dans le profil)
-      ? '<section class="card"><h3>Exercices masqués <span class="muted small">' + groups[g].length + '</span></h3>' + groups[g].map(e => '<div class="pick static"><span class="n">' + esc(e.name) + '</span><button type="button" class="btn" data-act="ex-unhide" data-v="' + esc(e.id) + '">Réafficher</button></div>').join('') + '</section>'
-      : '<section class="card"><h3>' + esc(g) + ' <span class="muted small">' + groups[g].length + '</span></h3>' + groups[g].map(e => exRow(e, false)).join('') + '</section>').join('');
+      ? '<section class="card list"><h3>Exercices masqués <span class="muted small">' + groups[g].length + '</span></h3>' + groups[g].map(e => '<div class="pick static"><span class="n">' + esc(e.name) + '</span><button type="button" class="btn" data-act="ex-unhide" data-v="' + esc(e.id) + '">Réafficher</button></div>').join('') + '</section>'
+      : '<section class="card list"><h3>' + esc(g) + ' <span class="muted small">' + groups[g].length + '</span></h3>' + groups[g].map(e => exRow(e, false)).join('') + '</section>').join('');
 }
 // Planning : ta rotation (à glisser), tes jours prévus, cette semaine, et les deux réglages de l'entraînement.
 // Les douleurs suivies et les autres sports se règlent dans le profil (Paramètres).
@@ -118,7 +118,7 @@ export function viewPlan(){
     const on = planned.indexOf(d) >= 0; const tp = on && ses[d] ? tplDef(ses[d]) : null;
     return '<button type="button" class="pick pday' + (on ? ' on' : '') + '" data-act="plan-day" data-v="' + d + '" aria-pressed="' + on + '">' + quand
       + txt(tp ? esc(tp.name) : '<span class="muted">' + (d === t ? 'Aujourd’hui, libre' : 'Libre') + '</span>', [tp ? 'prévue · environ ' + tplEst(tp) + ' min' : '', sport].filter(Boolean).join(' · '))
-      + '<span class="pd-t" aria-hidden="true">' + (on ? ICONS.check : '+') + '</span></button>';
+      + '<span class="pd-t" aria-hidden="true">' + (on ? ICONS.check : ICONS.plus) + '</span></button>';
   };
   [0, 7].forEach(off => {
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, off + i));

@@ -15,7 +15,16 @@ export const ICONS = {
   snack:'<svg viewBox="0 0 24 24"><path d="M12 8c-2-2-7-1-7 4 0 4 3 8 5 8 1 0 1.5-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8 0-5-5-6-7-4zM12 8c0-2 1-4 3-5"/></svg>',
   trend:'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>',
   swap:'<svg viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>',
-  check:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  check:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  // Signes des boutons ronds (− et +, flèches) et des actions de l'exercice : dessinés au centre exact de leur carré, alors qu'un caractère
+  // « + » ou « › » tombe là où la police le place (un peu plus bas ou plus haut selon la police du téléphone)
+  plus:'<svg class="g" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  minus:'<svg class="g" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  prev:'<svg class="g" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
+  next:'<svg class="g" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>',
+  play:'<svg class="g" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg>',
+  replace:'<svg class="g" viewBox="0 0 24 24"><path d="M4 8h15M15.5 4.5L19 8l-3.5 3.5M20 16H5M8.5 12.5L5 16l3.5 3.5"/></svg>',
+  skip:'<svg class="g" viewBox="0 0 24 24"><path d="M6 6l7 6-7 6zM17 6v12"/></svg>'
 };
 // Pastille ronde avec son pictogramme (décorative : le texte à côté dit la même chose)
 export const ic = name => '<span class="ic" aria-hidden="true">' + (ICONS[name] || '') + '</span>';

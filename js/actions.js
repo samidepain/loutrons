@@ -113,7 +113,7 @@ function setField(t){
 // Rotation figée : l'ordre actuel et les séances hors rotation (une séance non citée entrerait sinon d'elle-même dans la rotation)
 function frozenRot(){ const rot = rotationOf(); return { rotation: rot.slice(), rotOff: allTpl().map(t => t.id).filter(id => rot.indexOf(id) < 0) }; }
 function moveRot(id, dir){ const f = frozenRot(); const i = f.rotation.indexOf(id); const j = i + dir; if (i < 0 || j < 0 || j >= f.rotation.length) return; f.rotation[i] = f.rotation[j]; f.rotation[j] = id; putSettings(f); render(); }
-function resetSession(){ S.sessOpen = null; S.rirAsk = null; S.setEdit = null; S.move = null; S.sessList = null; }
+function resetSession(){ S.sessOpen = null; S.rirAsk = null; S.setEdit = null; S.move = null; S.sessList = null; S.painYes = null; }
 const lessMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Après une validation ou l'ouverture d'un exercice : la série en cours (#cur) reste visible entre l'en-tête de la séance et le minuteur
 function showCurrent(){
@@ -500,7 +500,16 @@ const A = {
   'finish-no'(){ S.confirm = null; render(); },
   abandon(){ S.confirm = 'abandon'; render(); },
   'abandon-yes'(){ const w = activeWorkout(); if (w) del(w.id); S.confirm = null; resetSession(); stopRest(); S.view = 'today'; S.navHint = 'down'; render(); window.scrollTo(0, 0); toast('Séance supprimée.'); },
-  'close-summary'(){ S.summary = null; render(); },
+  'close-summary'(){ S.summary = null; S.painYes = null; render(); },
+  // « Non » : 0 (toucher encore : plus de réponse) ; « Oui » : ouvre l'échelle de 1 à 10, un 0 déjà noté est retiré
+  'pain-yn'(b){
+    const w = bilanWorkout(); if (!w) return; const z = b.dataset.z; const get = () => z === 'knee' ? w.knee : (w.pain || {})[z];
+    const set = v => { if (z === 'knee') w.knee = v; else { w.pain = Object.assign({}, w.pain); if (v == null) delete w.pain[z]; else w.pain[z] = v; } };
+    S.painYes = Object.assign({}, S.painYes);
+    if (b.dataset.v === 'no') { S.painYes[z] = false; set(get() === 0 ? null : 0); }
+    else { S.painYes[z] = !(S.painYes[z] || get() > 0); if (!S.painYes[z] || get() === 0) set(null); }
+    put(w.id, w); render();
+  },
   // Partage d'une séance (fin de séance ou onglet Social) : rien ne part sans « Partager » ; fermer revient à l'écran d'avant
   'share-open'(b){ const id = b.dataset.v || (S.summary && S.summary.id); if (!S.docs.get(id)) return; S.share = { id, msg:'', off:{} }; render(); window.scrollTo(0, 0); },
   'share-stat'(b){ const o = S.share.off; o[b.dataset.v] = !o[b.dataset.v]; render(); },
@@ -660,7 +669,8 @@ const A = {
   clevel(b){ const w = activeWorkout(); if (!w) return; const st = w.ex[b.dataset.ex]; if (st) { st.level = b.dataset.v; put(w.id, w); render(); } },
   rir(b){ if (S.rirAsk === b.dataset.ex) { answerRir(b.dataset.ex, +b.dataset.v); return; } const w = activeWorkout(); if (!w) return; const st = w.ex[b.dataset.ex]; const v = +b.dataset.v; st.rir = st.rir === v ? null : v; put(w.id, w); render(); },
   'rir-skip'(b){ answerRir(b.dataset.ex, null); },
-  knee(b){ const w = activeWorkout(); if (!w) return; const v = +b.dataset.v; w.knee = w.knee === v ? null : v; put(w.id, w); render(); },
+  // Douleur de la séance : notée dans le bilan de fin (version 3.43), sur la séance qui vient de se terminer
+  knee(b){ const w = bilanWorkout(); if (!w) return; const v = +b.dataset.v; w.knee = w.knee === v ? null : v; put(w.id, w); render(); },
   // Douleurs des autres zones : note du jour (d_<date>), signaux d'alerte, note pendant la séance (w.pain), zones suivies
   'pain-d'(b){
     const d = today(); const id = 'd_' + d; const z = b.dataset.z; const v = +b.dataset.v; const cur = Object.assign({ date:d }, S.docs.get(id)); cur.z = Object.assign({}, cur.z);
@@ -671,7 +681,7 @@ const A = {
     const d = today(); const id = 'd_' + d; const z = b.dataset.z; const cur = S.docs.get(id); if (!cur || !cur.z || !cur.z[z]) return;
     const fl = toggleIn((cur.z[z].flags || []).slice(), b.dataset.v); put(id, Object.assign({}, cur, { z: Object.assign({}, cur.z, { [z]: Object.assign({}, cur.z[z], { flags: fl }) }) })); render();
   },
-  'pain-s'(b){ const w = activeWorkout(); if (!w) return; const z = b.dataset.z; const v = +b.dataset.v; w.pain = Object.assign({}, w.pain); if (w.pain[z] === v) delete w.pain[z]; else w.pain[z] = v; put(w.id, w); render(); },
+  'pain-s'(b){ const w = bilanWorkout(); if (!w) return; const z = b.dataset.z; const v = +b.dataset.v; w.pain = Object.assign({}, w.pain); if (w.pain[z] === v) delete w.pain[z]; else w.pain[z] = v; put(w.id, w); render(); },
   'pain-zone'(b){
     const z = b.dataset.v;
     if (z === 'knee') { const m = Object.assign({}, mods()); m.knee = !m.knee; putSettings({ modules:m }); }
@@ -997,32 +1007,67 @@ document.addEventListener('keydown', e => {
   const again = Array.from(document.querySelectorAll('.rot-grip')).find(x => x.dataset.v === id); if (again) again.focus();
 });
 
+// Douleur et effort : la séance en cours, sinon celle dont le bilan de fin est affiché
+function bilanWorkout(){ const w = activeWorkout(); if (w) return w; const id = S.summary && S.summary.id; const d = id && S.docs.get(id); return d ? Object.assign(d, { id }) : null; }
 // Séance en cours : changer l'ordre des groupes (exercice seul ou superset entier) ; faux si rien ne bouge
 function moveSession(from, to){
   const w = activeWorkout(); if (!w) return false; const n = sessionGroups(w).length; if (from === to || to < 0 || to >= n) return false;
   w.items = moveGroup(itemsOf(w), from, to); put(w.id, w); return true;
 }
-// Séance : balayer l'exercice affiché vers la gauche (suivant) ou vers la droite (précédent). Jamais depuis un champ, les − et +, les puces
-// ou une ligne balayable, ni depuis le bord gauche ; le geste doit être franchement horizontal (sinon c'est un défilement de la page)
-let flick = null;
-function goGroup(dir){
-  const w = activeWorkout(); if (!w) return; const g = sessionGroups(w); const f = sessionFocus(w, { open:S.sessOpen, ask:S.rirAsk });
+// Séance : balayer vers la gauche (exercice suivant) ou vers la droite (précédent), depuis presque tout l'écran (version 3.43).
+// Avant, le geste ne partait que de la carte de l'exercice, et pas de sa série en cours ni de ses puces : la plus grande partie de l'écran
+// l'ignorait ; il était aussi écouté en mode passif (le navigateur pouvait faire défiler la page pendant le geste, qui s'annulait) et
+// demandait 70 px quelle que soit la vitesse. Maintenant : tout l'écran de la séance sauf les champs de saisie, sens décidé après 10 px
+// (horizontal seulement s'il l'est nettement), défilement bloqué une fois le geste horizontal, contenu qui suit le doigt,
+// changement au-delà d'un quart de l'écran ou d'un mouvement vif, résistance quand il n'y a plus d'exercice de ce côté.
+let flick = null; let flickBusy = false;
+function sessGroupIndex(){
+  const w = activeWorkout(); if (!w) return null; const g = sessionGroups(w); const f = sessionFocus(w, { open:S.sessOpen, ask:S.rirAsk });
   let gi = g.findIndex(x => x.some(it => f.open.indexOf(it.ex) >= 0)); if (gi < 0) gi = g.length;
-  const k = gi + dir; if (k >= 0 && k < g.length) A['ex-open']({ dataset:{ v:g[k][0].ex } });
+  return { g, gi };
 }
+function goGroup(dir){ const p = sessGroupIndex(); if (!p) return; const k = p.gi + dir; if (k >= 0 && k < p.g.length) A['ex-open']({ dataset:{ v:p.g[k][0].ex } }); }
+// Ce qui glisse : l'exercice affiché et le bouton « Exercice suivant » ; l'en-tête et la barre des exercices restent en place
+const flickEls = () => Array.from(document.querySelectorAll('#app .sess-stage, #app .sess-next'));
+const flickSet = (els, x, t) => els.forEach(el => { el.style.transition = t || 'none'; el.style.transform = x ? 'translateX(' + x + 'px)' : ''; el.style.opacity = ''; });
 document.addEventListener('touchstart', e => {
-  flick = null; if (e.touches.length !== 1 || !e.target.closest) return; const t = e.touches[0];
-  const stage = e.target.closest('#app .sess-stage'); if (!stage || t.clientX < 24 || e.target.closest('input, textarea, select, .stepper, .chips, .rir-ask, .sw')) return;
-  flick = { x0:t.clientX, y0:t.clientY, stage, on:false, dx:0 };
+  flick = null; if (flickBusy || e.touches.length !== 1 || !e.target.closest) return; const t = e.touches[0];
+  if (!document.querySelector('#app .sess-stage') || !e.target.closest('#app') || t.clientX < 16) return;
+  // Les champs gardent leur geste (curseur, sélection du texte) ; une ligne balayable a le sien
+  if (e.target.closest('input, textarea, select, [contenteditable], .sw, .scroll')) return;
+  const p = sessGroupIndex(); if (!p) return;
+  flick = { x0:t.clientX, y0:t.clientY, on:false, dx:0, pts:[{ x:t.clientX, t:e.timeStamp }], p };
 }, { passive:true });
 document.addEventListener('touchmove', e => {
   const f = flick; if (!f) return; const t = e.touches[0]; const dx = t.clientX - f.x0, dy = t.clientY - f.y0;
-  if (!f.on) { if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) { flick = null; return; } if (Math.abs(dx) < 12 || Math.abs(dx) < 1.5 * Math.abs(dy)) return; f.on = true; }
-  f.dx = dx; if (!lessMotion()) { f.stage.style.transition = 'none'; f.stage.style.transform = 'translateX(' + Math.round(dx * 0.35) + 'px)'; }
-}, { passive:true });
-document.addEventListener('touchend', () => {
-  const f = flick; flick = null; if (!f || !f.on) return;
-  f.stage.style.transition = ''; f.stage.style.transform = '';
-  if (Math.abs(f.dx) > 70) goGroup(f.dx < 0 ? 1 : -1);
-});
-document.addEventListener('touchcancel', () => { if (flick) { flick.stage.style.transition = ''; flick.stage.style.transform = ''; } flick = null; });
+  if (!f.on) {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    // Tant que le sens n'est pas décidé, un mouvement plutôt horizontal empêche le défilement de démarrer
+    if (ax > ay && e.cancelable) e.preventDefault();
+    if (ax < 10 && ay < 10) return;
+    if (ay >= ax * 0.8) { flick = null; return; } // défilement vertical : le navigateur le garde
+    f.on = true; f.els = flickEls(); f.x0 = t.clientX; // départ sans saut
+  }
+  if (e.cancelable) e.preventDefault();
+  f.dx = t.clientX - f.x0; f.pts.push({ x:t.clientX, t:e.timeStamp }); if (f.pts.length > 5) f.pts.shift();
+  // Pas d'exercice de ce côté : le contenu résiste (un cinquième du mouvement)
+  const dir = f.dx < 0 ? 1 : -1; const k = f.p.gi + dir; const free = k >= 0 && k < f.p.g.length;
+  if (!lessMotion()) flickSet(f.els, Math.round(free ? f.dx : f.dx * 0.2));
+}, { passive:false });
+const flickEnd = e => {
+  const f = flick; flick = null; if (!f || !f.on) return; flickAt = Date.now();
+  const W = window.innerWidth; const p0 = f.pts[0]; const last = f.pts[f.pts.length - 1];
+  const v = (last.x - p0.x) / Math.max(1, last.t - p0.t); // px par ms
+  const dir = f.dx < 0 ? 1 : -1; const k = f.p.gi + dir; const free = k >= 0 && k < f.p.g.length;
+  const go = e.type === 'touchend' && free && (Math.abs(f.dx) > W * 0.25 || (Math.abs(f.dx) > 30 && Math.abs(v) > 0.35 && Math.sign(v) === Math.sign(f.dx)));
+  if (!go) { if (!lessMotion()) flickSet(f.els, 0, 'transform .26s var(--ease)'); return; }
+  // L'exercice affiché sort du côté du geste, puis le suivant entre (glissement de nav.js)
+  if (lessMotion()) { goGroup(dir); return; }
+  flickBusy = true; f.els.forEach(el => { el.style.transition = 'transform .14s ease-in, opacity .14s ease-in'; el.style.transform = 'translateX(' + (f.dx < 0 ? -W * 0.5 : W * 0.5) + 'px)'; el.style.opacity = '0'; });
+  setTimeout(() => { flickBusy = false; goGroup(dir); }, 140);
+};
+// Un balayage parti d'un bouton (− et +, « Remplacer »…) ne doit pas le toucher en plus
+let flickAt = 0;
+document.addEventListener('click', e => { if (Date.now() - flickAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('touchend', flickEnd);
+document.addEventListener('touchcancel', flickEnd);

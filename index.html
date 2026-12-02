@@ -159,6 +159,16 @@ body:has(#restbar:not([hidden])) main{padding-bottom:calc(var(--tabs-h) + 140px 
 /* Carte : dégradé vertical à peine visible et reflet d'un pixel en haut (ombre douce en clair), sans bordure */
 .card{background:linear-gradient(180deg,var(--card-top),var(--card-bot));box-shadow:var(--card-sh);border:none;border-radius:var(--r);padding:var(--s-4);display:flex;flex-direction:column;gap:var(--s-3);min-width:0}
 .card.flat{background:transparent;box-shadow:none;border:none;padding:0}
+/* Pas de case dans une case (version 3.43) : une liste dans une carte devient des lignes séparées par un trait fin,
+   et les chiffres clés d'une carte des colonnes séparées par un trait ; les cases grises restent pour ce qui est posé sur le fond */
+.card.list .pick{background:none;border-radius:0;padding-inline:0;box-shadow:inset 0 1px 0 var(--line)}
+.card.list .pick:active{background:none;opacity:.55}
+.card.list .sw-in{background:var(--surface);border-radius:0}
+.card.list .quick{box-shadow:inset 0 1px 0 var(--line)}
+.card.list .quick > .pick{box-shadow:none}
+.card .stats{gap:0}
+.card .stat{background:none;border-radius:0;padding:2px 10px;box-shadow:inset 1px 0 0 var(--line)}
+.card .stat:first-child{padding-left:0;box-shadow:none}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .between{justify-content:space-between}
 .stack{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -352,7 +362,8 @@ input.n{font-family:var(--f-display);font-size:20px;font-weight:800;font-stretch
 .group > .gh{color:var(--accent-ink);font-size:15px;font-weight:600;padding:0 4px}
 /* Séance, un exercice à la fois (version 3.40) : flèches, « Exercice 2 sur 6 » et un point par exercice (le milieu ouvre toute la séance) */
 .sess-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:var(--s-2)}
-.sn-arrow{width:44px;height:44px;border-radius:50%;border:none;background:var(--surface-2);color:var(--ink);font-size:28px;line-height:1;display:grid;place-items:center;padding:0 0 3px;transition:transform .14s}
+.sn-arrow{width:44px;height:44px;border-radius:50%;border:none;background:var(--surface-2);color:var(--ink);display:grid;place-items:center;padding:0;transition:transform .14s}
+.sn-arrow svg.g{width:24px;height:24px;stroke-width:2.4}
 .sn-arrow:active:not(:disabled){transform:scale(var(--press-sm))}
 .sn-arrow:disabled{opacity:var(--dim)}
 .sn-mid{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:44px;min-width:0;border:none;background:none;color:inherit;font:inherit;padding:2px 0}
@@ -362,8 +373,17 @@ input.n{font-family:var(--f-display);font-size:20px;font-weight:800;font-stretch
 .sn-dots i.ok{background:var(--muted)}
 .sn-dots i.on{width:18px;background:var(--grad-fire)}
 .sn-all{font-size:13px;font-weight:600;color:var(--accent-ink)}
-/* L'exercice affiché suit le doigt pendant un balayage horizontal ; le défilement vertical reste au navigateur */
-.sess-stage{touch-action:pan-y;transition:transform .22s var(--ease)}
+/* Balayage horizontal depuis tout l'écran de la séance (actions.js) : le navigateur ne garde que le défilement vertical et le zoom */
+#app:has(.sess-stage){touch-action:pan-y pinch-zoom}
+/* Exercice affiché posé sur la page, sans carte (version 3.43) : la série en cours reste le seul bloc mis en avant */
+.ex.open,.sess-done,.sess-notes{display:flex;flex-direction:column;gap:var(--s-3);min-width:0}
+.sess-notes{gap:var(--s-2)}
+.ex-fin{align-self:flex-start;margin-top:4px}
+/* Voir le mouvement, Remplacer, Passer : du texte avec un pictogramme orange, sans cadre */
+.ex-acts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:2px}
+.ex-act{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:none;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;transition:opacity .14s}
+.ex-act svg.g{width:18px;height:18px;color:var(--accent-ink)}
+.ex-act:active{opacity:.55}
 .sess-next{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
 .sess-next .stack{gap:0;min-width:0}
 .sess-next .m{font-size:var(--t-small);font-weight:400;color:var(--muted);overflow-wrap:anywhere}
@@ -371,6 +391,18 @@ input.n{font-family:var(--f-display);font-size:20px;font-weight:800;font-stretch
 .tot{margin-top:-4px;text-align:center}
 .cue-b{color:var(--muted)}
 .end-vol{text-align:center}
+/* Bilan de fin de séance (version 3.43) : effort puis douleur, une question chacun, séparés par un trait discret et non par des cartes */
+.bilan,.end-xp{display:flex;flex-direction:column;gap:var(--s-4);padding-top:var(--s-4);border-top:1px solid var(--line)}
+.end-xp{gap:var(--s-2)}
+.bq{display:flex;flex-direction:column;gap:var(--s-2)}
+.bq-q{font-weight:600}
+/* Échelle de 1 à 10 : deux rangées de cinq, alignées */
+.bq > p + .chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.bq > p + .chips .chip{min-width:0}
+.eff-rows{display:flex;flex-direction:column;gap:6px}
+.pick.eff{min-height:56px}
+.eff-ok{flex:none;width:22px;height:22px;color:var(--accent-ink)}
+.eff-ok svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 /* Superset en tours : lettre de chaque exercice, série à faire sous celui dont c'est le tour, tableau des tours en bas */
 .ss-h{display:flex;flex-direction:column;gap:2px}
 .ss-h .ss-round{font-size:24px}
@@ -404,11 +436,9 @@ button.ss-cell.done{color:var(--ink)}
 .item .ss-link{align-self:flex-start;min-height:44px;text-align:left}
 .ex .exname{font-family:var(--f-display);font-size:20px;font-weight:800;font-stretch:100%;line-height:1.15}
 .presc{font-size:15px;color:var(--muted)}
-.target{display:flex;gap:10px;align-items:flex-start;background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.target{display:flex;gap:10px;align-items:flex-start}
 .target .tl{flex:none}
 .target p{font-size:15px;min-width:0}
-/* Pastilles neutres posées dans la case grise : fond de l'écran pour garder leur forme */
-.target .pill:not(.good):not(.warn):not(.bad):not(.acc){background:var(--well)}
 .last{font-size:15px;color:var(--muted)}
 .last b{color:var(--ink);font-weight:600}
 .sets{display:flex;flex-direction:column;gap:6px}
@@ -430,7 +460,6 @@ button.ss-cell.done{color:var(--ink)}
   .group .fld input{font-size:18px}
 }
 .ex.skipped{opacity:.75}
-.ex.complete{box-shadow:inset 0 0 0 2px var(--good)}
 /* Exercice replié : une ligne de la couleur des blocs, qui l'ouvre */
 .pick.ex-line{background:var(--surface);border-radius:16px;min-height:54px;padding:7px 16px}
 .pick.ex-line:active{background:var(--surface-2)}
@@ -453,7 +482,8 @@ button.ss-cell.done{color:var(--ink)}
 .cur-set .fld{min-height:50px}
 .cur-set .fld input{font-size:26px}
 .st-lab{font-size:15px;color:var(--muted)}
-.step{width:44px;height:44px;border-radius:50%;border:none;background:var(--well);color:var(--ink);font-size:26px;font-weight:700;line-height:1;transition:transform .14s}
+.step{width:44px;height:44px;border-radius:50%;border:none;background:var(--well);color:var(--ink);display:grid;place-items:center;padding:0;transition:transform .14s}
+.step svg.g{width:24px;height:24px;stroke-width:2.6}
 .step:active{transform:scale(.93)}
 .cur-set .fld{background:var(--well);justify-content:center}
 .cur-set .fld input{text-align:center}
@@ -616,7 +646,7 @@ body:has(.fd-done) .scan-btn.btn{box-shadow:var(--glow-2),inset 0 1px 0 rgba(255
 .end{display:flex;flex-direction:column;gap:16px}
 .end-top{display:flex;align-items:center;gap:16px;min-width:0}
 .end-top .ring{width:112px;height:112px}
-.end-top .ring .c{display:flex;flex-direction:column;align-items:center;gap:2px}
+.end-top .ring .c{display:flex;flex-direction:column;align-items:center;gap:6px}
 .end-n{font-size:34px}
 .end-t{min-width:0}
 .end-t h1{overflow-wrap:anywhere}
@@ -692,6 +722,17 @@ body:has(.fd-done) .scan-btn.btn{box-shadow:var(--glow-2),inset 0 1px 0 rgba(255
 .it-row.lift .item{box-shadow:0 10px 24px var(--shade),inset 0 0 0 2px var(--accent-ink)}
 /* Pastille ronde d'un pictogramme : rubriques du suivi du jour, repas, écrans d'explication */
 .ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--accent-ink)}
+/* Signes dessinés (+, −, flèches) : carré de 24, centré par la grille du bouton, sans dépendre de la police */
+svg.g{display:block;flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* Chiffres et initiales dans un rond : la boîte de la ligne est réduite à la hauteur des capitales (de la ligne de base au haut des
+   chiffres), puis centrée par la grille ou le bouton ; le chiffre tombe au centre quelle que soit la police (Archivo ou celle du téléphone) */
+@supports (text-box:trim-both cap alphabetic){
+  .chip:not(.txt),.ss-l,.prof-ini,.me,.hist-pr,.ring .c{text-box:trim-both cap alphabetic}
+  /* Anneau à deux lignes (chiffre, puis « sur 22 séries ») : seuls le haut de la première et le bas de la dernière sont réduits */
+  .ring .c > :first-child{text-box:trim-start cap alphabetic}
+  .ring .c > :last-child{text-box:trim-end cap alphabetic}
+  .ring .c > :only-child{text-box:trim-both cap alphabetic}
+}
 .ic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card .ic{background:var(--accent-soft)}
 .line-h .ic{margin-right:-2px}
@@ -876,7 +917,7 @@ details.cue[open]{display:flex;flex-direction:column;gap:10px}
 .quick .n,.quick .m{overflow-wrap:anywhere}
 /* Titres saisis (nom d'un repas enregistré) : un mot très long passe à la ligne au lieu de déborder */
 #app h1{overflow-wrap:break-word}
-button.plus{flex:none;width:44px;height:44px;border-radius:50%;border:none;background:var(--surface-2);color:var(--accent-ink);font-size:26px;font-weight:700;line-height:1;transition:transform .14s}
+button.plus{flex:none;width:44px;height:44px;border-radius:50%;border:none;background:var(--surface-2);color:var(--accent-ink);display:grid;place-items:center;padding:0;transition:transform .14s}
 button.plus:active{transform:scale(.93)}
 /* Supprimer une activité (écran d'un jour) : bouton rond avec une corbeille */
 button.plus.del{color:var(--bad)}

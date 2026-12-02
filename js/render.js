@@ -84,8 +84,8 @@ export function applyTheme(t){
   try { if (forced) localStorage.setItem('loutrons-theme', t); else localStorage.removeItem('loutrons-theme'); } catch (e) {}
 }
 // Échelle de douleur de 0 à 10 ; zone : zone de douleur (data-z), absente pour le genou
-export function kneeChips(sel, act, dis, zone){
+export function kneeChips(sel, act, dis, zone, from){
   let h = '<div class="chips" role="group">';
-  for (let i = 0; i <= 10; i++) h += '<button type="button" class="chip' + (sel === i ? ' on' + (i > 3 ? ' hi' : '') : '') + '" data-act="' + act + '" data-v="' + i + '"' + (zone ? ' data-z="' + zone + '"' : '') + (dis ? ' disabled' : '') + ' aria-pressed="' + (sel === i) + '">' + i + '</button>';
+  for (let i = from || 0; i <= 10; i++) h += '<button type="button" class="chip' + (sel === i ? ' on' + (i > 3 ? ' hi' : '') : '') + '" data-act="' + act + '" data-v="' + i + '"' + (zone ? ' data-z="' + zone + '"' : '') + (dis ? ' disabled' : '') + ' aria-pressed="' + (sel === i) + '">' + i + '</button>';
   return h + '</div>';
 }

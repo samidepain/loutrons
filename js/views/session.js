@@ -14,15 +14,18 @@ import { ring } from '../ring.js';
 import { sessionKcal } from '../energy.js';
 import { levelOf, xpState } from '../levels.js';
 import { levelBar } from './profile.js';
-import { ic } from '../icons.js';
+import { ic, ICONS } from '../icons.js';
 
-// Douleurs pendant la séance : le genou après une séance jambes, les autres zones suivies si un exercice de la séance les sollicite
-function painCard(w){
+// Bilan de fin de séance (version 3.43) : une question par zone, une seule fois par séance, au lieu d'une échelle sous chaque exercice.
+// « Non » note 0 ; « Oui » ouvre l'échelle de 1 à 10. Mêmes champs qu'avant (w.knee, w.pain) : l'historique et les règles de prudence les lisent tels quels
+function painBilan(w){
   const zs = painZones().filter(z => z === 'knee' ? w.lower : ZONES[z].hits && itemsOf(w).some(it => { const e = exDef(it.ex); return e && ZONES[z].hits(e); }));
-  if (!zs.length) return '';
-  const solo = zs.length === 1 && zs[0] === 'knee'; const val = z => z === 'knee' ? w.knee : (w.pain || {})[z];
-  return '<section class="card"><h3>' + (solo ? 'Genou' : 'Douleurs') + ' pendant la séance</h3><p class="muted small">Douleur maximale ressentie, de 0 à 10.</p>'
-    + zs.map(z => (solo ? '' : '<span class="label">' + ZONES[z].label + '</span>') + kneeChips(val(z) == null ? null : val(z), z === 'knee' ? 'knee' : 'pain-s', false, z === 'knee' ? null : z)).join('') + '</section>';
+  return zs.map(z => { const v = z === 'knee' ? w.knee : (w.pain || {})[z]; const yes = v > 0 || (S.painYes || {})[z]; const no = v === 0;
+    const name = z === 'knee' ? 'au genou' : ZONES[z].label.toLowerCase();
+    return '<div class="bq"><p class="bq-q">' + esc(nbsp(z === 'knee' ? 'Une douleur au genou pendant la séance ?' : 'Une douleur pendant la séance : ' + name + ' ?')) + '</p>'
+      + '<div class="chips" role="group" aria-label="Douleur ' + esc(name) + '"><button type="button" class="chip txt' + (no ? ' on' : '') + '" data-act="pain-yn" data-z="' + z + '" data-v="no" aria-pressed="' + no + '">Non</button><button type="button" class="chip txt' + (yes ? ' on' : '') + '" data-act="pain-yn" data-z="' + z + '" data-v="yes" aria-pressed="' + !!yes + '">Oui</button></div>'
+      + (yes ? '<p class="small muted">De 1, à peine gênant, à 10, insupportable</p>' + kneeChips(v > 0 ? v : null, z === 'knee' ? 'knee' : 'pain-s', false, z === 'knee' ? null : z, 1) : '') + '</div>';
+  }).join('');
 }
 export function viewSession(){
   const w = S.loaded && activeWorkout();
@@ -59,15 +62,14 @@ export function viewSession(){
   focus.cur = edSet && edSet.done && focus.open.indexOf(ed.ex) >= 0 ? 'edit' : focus.ask ? 'ask' : 'turn';
   // Un exercice à la fois (version 3.40) : celui en cours, ou un superset entier ; les autres sont dans « Toute la séance »
   const g = groups[gi];
-  h += '<div class="sess-stage">' + (!g ? '<section class="card"><h2>Toutes les séries sont faites</h2><p class="muted">Note tes sensations si tu veux, puis termine la séance.</p></section>'
+  h += '<div class="sess-stage">' + (!g ? '<section class="sess-done"><h2>Toutes les séries sont faites</h2><p class="muted">Note tes sensations si tu veux, puis termine la séance.</p></section>'
     : g.length > 1 && g.every(it => it.kind === 'load' || it.kind === 'bw') ? ssCard(g, w, focus)
     : g.length > 1 ? '<div class="group"><span class="gh">Superset : alterne sans repos, puis repos ' + fmtRest(g[g.length - 1].rest || 90) + '</span>' + g.map(it => openCard(it, w, items.indexOf(it), focus)).join('') + '</div>'
     : openCard(g[0], w, items.indexOf(g[0]), focus)) + '</div>';
   // Passer à l'exercice suivant ne valide rien : les séries notées restent, on peut revenir
   const nx = gi >= 0 ? groups[gi + 1] : null;
   if (nx) h += '<button type="button" class="btn big sess-next" data-act="ex-open" data-v="' + esc(nx[0].ex) + '"><span class="stack"><span>Exercice suivant</span><span class="m">' + esc(groupName(nx)) + '</span></span><span aria-hidden="true">›</span></button>';
-  h += painCard(w);
-  h += '<section class="card"><h3>Notes</h3><textarea id="notes-' + w.id + '" data-f="notes" placeholder="Sensations, réglages de machine, ce qui a gêné…">' + esc(w.notes || '') + '</textarea></section>';
+  h += '<section class="sess-notes"><label class="label" for="notes-' + w.id + '">Notes</label><textarea id="notes-' + w.id + '" data-f="notes" placeholder="Sensations, réglages de machine, ce qui a gêné…">' + esc(w.notes || '') + '</textarea></section>';
   // Une seule action orange : « Valider la série » pendant la séance, « Terminer la séance » une fois tout validé
   const allDone = !focus.ask && items.every(it => { const st = w.ex[it.ex]; return !st || st.skip || finished(it, st); });
   // Terminer avant la fin demande une confirmation : la séance ne peut plus être reprise ensuite
@@ -84,10 +86,10 @@ const groupDone = (w, g) => g.every(it => { const st = w.ex[it.ex]; return !st |
 function sessNav(w, groups, gi){
   const n = groups.length; const prev = gi > 0 ? groups[gi - 1] : gi < 0 && n ? groups[n - 1] : null; const next = gi >= 0 ? groups[gi + 1] : null;
   const arrow = (g, lab, ch) => '<button type="button" class="sn-arrow" data-act="ex-open" data-v="' + (g ? esc(g[0].ex) : '') + '"' + (g ? '' : ' disabled') + ' aria-label="' + lab + (g ? ' : ' + esc(groupName(g)) : '') + '">' + ch + '</button>';
-  return '<nav class="sess-nav" aria-label="Exercices de la séance">' + arrow(prev, 'Exercice précédent', '‹')
+  return '<nav class="sess-nav" aria-label="Exercices de la séance">' + arrow(prev, 'Exercice précédent', ICONS.prev)
     + '<button type="button" class="sn-mid" data-act="sess-list"><span class="sn-pos">' + (gi >= 0 ? 'Exercice ' + (gi + 1) + ' sur ' + n : 'Tout est fait') + '</span>'
     + '<span class="sn-dots" aria-hidden="true">' + groups.map((g, k) => '<i class="' + (k === gi ? 'on' : groupDone(w, g) ? 'ok' : '') + '"></i>').join('') + '</span><span class="sn-all">Toute la séance</span></button>'
-    + arrow(next, 'Exercice suivant', '›') + '</nav>';
+    + arrow(next, 'Exercice suivant', ICONS.next) + '</nav>';
 }
 // Toute la séance (fenêtre) : les exercices dans l'ordre avec leur avancement ; toucher : y aller ; maintenir puis glisser : changer l'ordre.
 // Un superset se déplace en entier : ses exercices restent ensemble
@@ -110,7 +112,7 @@ function ssCard(g, w, focus){
   const items = itemsOf(w); const st = it => w.ex[it.ex] || { sets:[] }; const act = g.filter(it => !st(it).skip);
   const n = Math.max(1, ...g.map(it => st(it).sets.length)); const doneN = it => st(it).sets.filter(x => x.done).length;
   const fin = act.every(it => finished(it, st(it))); const round = act.length ? Math.min(n, Math.min(...act.map(doneN)) + 1) : n;
-  let h = '<section class="card ex open ss-card" data-ex="' + esc(g[0].ex) + '"><div class="ss-h"><span class="label">Superset</span><h2 class="ss-round num">' + (fin ? 'Tous les tours sont faits' : 'Tour ' + round + ' sur ' + n) + '</h2>'
+  let h = '<section class="ex open ss-card" data-ex="' + esc(g[0].ex) + '"><div class="ss-h"><span class="label">Superset</span><h2 class="ss-round num">' + (fin ? 'Tous les tours sont faits' : 'Tour ' + round + ' sur ' + n) + '</h2>'
     + '<span class="muted small">' + esc(nbsp('Enchaîne sans repos, puis ' + fmtRest(g[g.length - 1].rest || 90) + ' de repos après le tour.')) + '</span></div>';
   g.forEach((it, k) => { h += ssEx(it, w, items.indexOf(it), focus, LETTERS[k], round); });
   h += '<div class="ss-rounds"><span class="label">Tours</span>';
@@ -139,8 +141,7 @@ function ssEx(it, w, idx, focus, L, round){
   else if (focus.ask === key) h += rirAsk(key, t, focus.cur === 'ask');
   else if (!fin) h += '<p class="muted small ss-wait">' + esc(nbsp('Série ' + Math.min(round, st.sets.length) + ' juste après l’autre exercice.')) + '</p>';
   else if (focus.ask !== key) h += '<div class="stack" style="gap:6px"><span class="label">Reps en réserve sur la dernière série</span><div class="chips">' + [0,1,2,3,4].map(v => '<button type="button" class="chip' + (st.rir === v ? ' on' : '') + '" data-act="rir" data-ex="' + esc(key) + '" data-v="' + v + '" aria-pressed="' + (st.rir === v) + '">' + (v === 4 ? '4+' : v) + '</button>').join('') + '</div></div>';
-  h += '<div class="row ex-acts">' + (hasMovement(e) ? '<button type="button" class="btn sm" data-act="move-open" data-v="' + esc(key) + '">Voir le mouvement</button>' : '') + '<button type="button" class="btn sm" data-act="pick-replace" data-i="' + idx + '">Remplacer</button>'
-    + (!st.skip && !fin && !st.sets.some(s => s.done) ? '<button type="button" class="btn sm" data-act="skip" data-ex="' + esc(key) + '">Passer</button>' : '') + '</div>';
+  h += exActs(e, key, idx, !st.skip && !fin && !st.sets.some(s => s.done));
   return h + '</div>';
 }
 // Matériel de l'exercice (version 3.42) : une puce par équipement de ses variantes (barre, haltères, machine…). En choisir une autre remplace
@@ -156,6 +157,10 @@ function equipRow(it, w, idx, st){
     return '<button type="button" class="chip txt' + (on ? ' on' : '') + '" data-act="eq-swap" data-i="' + idx + '" data-v="' + esc(v.id) + '" aria-pressed="' + on + '"' + (locked && !on ? ' disabled' : '') + '>' + esc(exLabel(v)) + '</button>'; }).join('') + '</div>'
     + (locked ? '<p class="muted small">Séries déjà validées : le matériel ne change plus aujourd’hui.</p>' : '') + '</div>';
 }
+// Voir le mouvement, Remplacer, Passer : des actions secondaires, en texte avec un pictogramme, sans cadre (la série en cours reste la vedette)
+const exActs = (e, key, idx, canSkip) => '<div class="ex-acts">' + (hasMovement(e) ? '<button type="button" class="ex-act" data-act="move-open" data-v="' + esc(key) + '">' + ICONS.play + 'Voir le mouvement</button>' : '')
+  + '<button type="button" class="ex-act" data-act="pick-replace" data-i="' + idx + '">' + ICONS.replace + 'Remplacer</button>'
+  + (canSkip ? '<button type="button" class="ex-act" data-act="skip" data-ex="' + esc(key) + '">' + ICONS.skip + 'Passer</button>' : '') + '</div>';
 const PILL = { up:'good', reps:'acc', calib:'court', back:'court', deload:'court', down:'warn', reset:'warn', hold:'warn', confirm:'court', skip:'bad', opt:'', plyo:'acc', check:'' };
 // Équipement et consigne : « Haltères · 3 × 6-8 · repos 2 min 30 · 2 en réserve » (rien pour « Autre »)
 function prescOf(it, t){
@@ -184,11 +189,12 @@ export function viewEnd(){
     + '<div class="stack end-t"><span class="label">Séance terminée</span><h1>' + esc(wName(w)) + '</h1></div></div>';
   h += '<div class="stats"><div class="stat"><span class="v">' + (w.duration ? w.duration + '<small>min</small>' : '—') + '</span><span class="l">durée</span></div><div class="stat"><span class="v">' + (kc == null ? '—' : Math.round(kc / 10) * 10) + '<small>kcal</small></span><span class="l">dépensées</span></div><div class="stat"><span class="v">' + prs.length + '</span><span class="l">' + (prs.length > 1 ? 'records' : 'record') + '</span></div></div>';
   const vol = workVolume(w); if (vol > 0) h += '<p class="muted small end-vol">' + esc(nbsp('Volume soulevé : ' + vol.toLocaleString('fr-FR') + ' kg (charge × reps, deux haltères comptés deux fois)')) + '</p>';
-  h += '<section class="card">' + effortChoice(w) + '</section>';
+  // Bilan de la séance : l'effort ressenti (Facile à Très intense), puis la douleur, une seule fois
+  h += '<section class="bilan"><h2>Ton bilan</h2><div class="bq"><p class="bq-q">Comment était l’effort&nbsp;?</p>' + effortChoice(w, true) + '</div>' + painBilan(w) + '</section>';
   if (prs.length) h += '<section class="card gold"><div class="ring-row"><span class="trophy" aria-hidden="true">' + TROPHY + '</span><h2>' + (prs.length > 1 ? prs.length + ' nouveaux records' : 'Nouveau record') + '</h2></div>' + prs.map(p => '<p class="small">' + esc(p) + '</p>').join('') + '</section>';
   // XP gagnée avec cette séance et niveau ; un niveau passé grâce à elle est annoncé en titre
   const x = xpState(); const gain = x.bySession[w.id] || 0;
-  if (gain) h += '<section class="card"><div class="ring-row">' + ic('trend') + '<div class="stack rec-t"><h2>' + (levelOf(x.total - gain) < x.level ? 'Niveau ' + x.level + ' atteint' : '+' + gain + ' XP') + '</h2>' + (levelOf(x.total - gain) < x.level ? '<span class="small">+' + gain + ' XP avec cette séance</span>' : '') + '</div></div>' + levelBar() + '</section>';
+  if (gain) h += '<section class="end-xp"><div class="ring-row">' + ic('trend') + '<div class="stack rec-t"><h2>' + (levelOf(x.total - gain) < x.level ? 'Niveau ' + x.level + ' atteint' : '+' + gain + ' XP') + '</h2>' + (levelOf(x.total - gain) < x.level ? '<span class="small">+' + gain + ' XP avec cette séance</span>' : '') + '</div></div>' + levelBar() + '</section>';
   // Émile en pied (logo), qui signe le message ; lumière douce derrière lui (réussite)
   // Émile saute de joie une fois, à l'arrivée de l'écran (plus haut pour un record ou un niveau passé) ; jamais pendant la séance
   const fete = prs.length || (gain && levelOf(x.total - gain) < x.level);
@@ -216,9 +222,9 @@ function curSet(it, w, i, edit, withId){
   const step = it.step || (exDef(it.ex) || {}).step || 1;
   const kg = num(s.kg); const reps = repsOf(it, s, t, i);
   const row = (f, lab, val, unit, mode, ph, less, more) => '<div class="stepper"><span class="st-lab">' + lab + '</span>'
-    + '<button type="button" class="step" data-act="step" data-f="' + f + '" data-v="-1"' + at + ' aria-label="' + less + '">−</button>'
+    + '<button type="button" class="step" data-act="step" data-f="' + f + '" data-v="-1"' + at + ' aria-label="' + less + '">' + ICONS.minus + '</button>'
     + '<label class="fld"><input id="' + f + '-' + key + '-' + i + '" data-f="' + f + '"' + at + ' inputmode="' + mode + '" autocomplete="off" value="' + esc(val) + '" placeholder="' + ph + '" aria-label="' + lab + ', série ' + n + '"><span>' + unit + '</span></label>'
-    + '<button type="button" class="step" data-act="step" data-f="' + f + '" data-v="1"' + at + ' aria-label="' + more + '">+</button></div>';
+    + '<button type="button" class="step" data-act="step" data-f="' + f + '" data-v="1"' + at + ' aria-label="' + more + '">' + ICONS.plus + '</button></div>';
   const dm = dbMode(it); const kl = it.kind === 'bw' ? 'Lest' : dm === 'pair' || dm === 'alt' ? 'Par haltère' : dm === 'one' ? 'Haltère' : 'Charge';
   let h = box + row('kg', kl, kg == null ? '' : fmtKg(kg), 'kg', 'decimal', it.kind === 'bw' ? '0' : '', 'Moins ' + fmtKg(step) + ' kg', 'Plus ' + fmtKg(step) + ' kg')
     + (loadMult(it) === 2 ? '<p class="muted small tot" id="tot-' + key + '-' + i + '" aria-live="polite">' + esc(totText(it, kg)) + '</p>' : '')
@@ -251,11 +257,10 @@ function openCard(it, w, idx, focus){
   const key = it.ex; const st = w.ex[key] || { sets:[] }; const t = w.targets[key] || {};
   const e = exDef(key) || it; const fin = finished(it, st);
   const presc = prescOf(it, t); const pillCls = PILL[t.type] || ''; const xp = expOf();
-  let h = '<section class="card ex open' + (st.skip ? ' skipped' : '') + (fin ? ' complete' : '') + '" data-ex="' + esc(key) + '">';
-  h += '<div class="stack ex-h"><h2 class="exname">' + esc(it.name) + '</h2>' + (presc ? '<span class="presc">' + esc(presc) + '</span>' : '')
-    + '<div class="row ex-acts">' + (hasMovement(e) ? '<button type="button" class="btn sm" data-act="move-open" data-v="' + esc(key) + '">Voir le mouvement</button>' : '') + '<button type="button" class="btn sm" data-act="pick-replace" data-i="' + idx + '">Remplacer</button>'
+  let h = '<section class="ex open' + (st.skip ? ' skipped' : '') + (fin ? ' complete' : '') + '" data-ex="' + esc(key) + '">';
+  h += '<div class="stack ex-h"><h2 class="exname">' + esc(it.name) + '</h2>' + (fin ? '<span class="pill good ex-fin">Terminé ✓</span>' : '') + (presc ? '<span class="presc">' + esc(presc) + '</span>' : '')
     // Passer : seulement tant qu'aucune série n'est validée (machine prise, pas envie) ; la séance modèle ne change pas
-    + (!st.skip && !fin && it.kind !== 'check' && !st.sets.some(s => s.done) ? '<button type="button" class="btn sm" data-act="skip" data-ex="' + esc(key) + '">Passer</button>' : '') + '</div></div>';
+    + exActs(e, key, idx, !st.skip && !fin && it.kind !== 'check' && !st.sets.some(s => s.done)) + '</div>';
   if (it.kind === 'load' || it.kind === 'bw') h += equipRow(it, w, idx, st);
   // Débutant déclaré : la consigne d'exécution est affichée dans la carte (ailleurs, elle est dans « Voir le mouvement »)
   if (xp === 'debut' && e.cue && it.kind !== 'check') h += '<p class="small cue-b">' + esc(e.cue) + '</p>';
